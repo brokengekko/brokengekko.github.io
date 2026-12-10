@@ -1,0 +1,2414 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WAV 2 MP3</title>
+
+  <!-- Google Fonts: Inter for UI clarity & JetBrains Mono for studio telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configure Tailwind design tokens inspired by dark cosmic fractal & mastering rack hardware
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#05070b',
+              900: '#090c14',
+              850: '#0d121d',
+              800: '#121826',
+              750: '#182032',
+            },
+          },
+          keyframes: {
+            pulseGlow: {
+              '0%, 100%': { opacity: '0.45' },
+              '50%': { opacity: '1' },
+            },
+            scanline: {
+              '0%': { transform: 'translateX(-100%)' },
+              '100%': { transform: 'translateX(200%)' },
+            },
+          },
+          animation: {
+            'pulse-glow': 'pulseGlow 2.4s ease-in-out infinite',
+            'scanline': 'scanline 1.8s linear infinite',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- JSZip for client-side ZIP archiving -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+
+  <!-- wasm-media-encoders: Real libmp3lame compiled to WebAssembly for true VBR (V0-V2) MP3 encoding -->
+  <script src="https://cdn.jsdelivr.net/npm/wasm-media-encoders@0.7.0/dist/umd/WasmMediaEncoder.min.js" crossorigin="anonymous"></script>
+
+  <!-- lamejs fallback in case WebAssembly binary fetch is blocked in restricted environments -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" crossorigin="anonymous"></script>
+</head>
+
+<body class="min-h-screen bg-obsidian-950 text-slate-100 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden relative">
+
+  <!-- Ambient Cosmic Fractal Grid & Radial Studio Lighting Backdrop -->
+  <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+    <!-- Subtle geometric grid -->
+    <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(34,211,238,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(139,92,246,0.035)_1px,transparent_1px)] bg-[size:44px_44px]"></div>
+    <!-- Sacred geometry radial aurora glows -->
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[56rem] h-[28rem] rounded-full bg-gradient-to-r from-cyan-500/10 via-violet-500/10 to-emerald-500/10 blur-3xl"></div>
+    <div class="absolute bottom-0 right-0 w-[34rem] h-[34rem] rounded-full bg-violet-600/5 blur-3xl"></div>
+  </div>
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Confirmation Modal Overlay (Replaces native confirm) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian-950/80 backdrop-blur-md">
+    <div class="w-full max-w-md rounded-2xl bg-obsidian-850 border border-slate-700/80 shadow-[0_0_50px_rgba(0,0,0,0.8)] p-6">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+          </svg>
+        </div>
+        <h3 id="confirm-title" class="text-base font-semibold text-white">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-300 leading-relaxed mb-6"></p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 bg-obsidian-800 hover:bg-obsidian-750 border border-slate-700 transition">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-obsidian-950 bg-amber-400 hover:bg-amber-300 transition shadow-[0_0_20px_rgba(251,191,36,0.25)]">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
+
+    <!-- Top Studio Rack Header -->
+    <header class="rounded-2xl bg-obsidian-900/90 backdrop-blur-xl border border-slate-800/90 shadow-[0_12px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/5 px-5 py-4 sm:px-6 sm:py-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <!-- Brand & Geometric Sigil -->
+        <div class="flex items-center gap-4">
+          <div class="relative w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500/20 via-violet-500/20 to-obsidian-800 border border-cyan-400/30 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(34,211,238,0.18)]">
+            <!-- Inline Sacred Geometry / Waveform Sigil SVG -->
+            <svg class="w-7 h-7 text-cyan-300" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.5">
+              <polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" class="stroke-violet-400/70" />
+              <circle cx="18" cy="18" r="7.5" class="stroke-cyan-300/90" />
+              <path d="M12 18h2l1.5-4 2.5 8 2.5-6 1.5 2h2" stroke-linecap="round" stroke-linejoin="round" class="stroke-emerald-300" stroke-width="1.8" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-white">
+                WAV 2 MP3
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-cyan-500/10 text-cyan-300 border border-cyan-400/25">
+                <span id="encoder-led" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-glow"></span>
+                <span id="encoder-status-label">LAME WASM VBR</span>
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Lossless <span class="font-mono text-slate-300">.WAV / .FLAC</span> ingestion, metadata parsing &amp; album-synced tagging, VBR MP3 transcoding &amp; ZIP packaging.
+            </p>
+          </div>
+        </div>
+
+        <!-- Hardware Telemetry Strip -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-mono text-xs">
+          <div class="px-3 py-1.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex items-center gap-2">
+            <span class="text-slate-500">TRACKS</span>
+            <span id="stat-track-count" class="text-cyan-300 font-semibold">00</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex items-center gap-2">
+            <span class="text-slate-500">RUNTIME</span>
+            <span id="stat-total-duration" class="text-slate-200 font-semibold">00:00</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex items-center gap-2">
+            <span class="text-slate-500">SOURCE</span>
+            <span id="stat-total-size" class="text-violet-300 font-semibold">0.0 MB</span>
+          </div>
+          <div class="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-obsidian-950/60 border border-slate-800/70 text-slate-500 select-none" title="Client-Side Local Engine">
+            1 = &radic;&infin; / &Oslash;
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Stage 1: File Ingestion Dropzone & Upload Control -->
+    <section id="dropzone-section" class="rounded-2xl bg-obsidian-900/80 backdrop-blur-lg border border-slate-800/90 p-4 sm:p-5 shadow-lg">
+      <div
+        id="dropzone"
+        role="button"
+        tabindex="0"
+        aria-label="Drop WAV or FLAC audio files here or click to browse"
+        class="group relative rounded-xl border-2 border-dashed border-slate-700/80 hover:border-cyan-400/70 focus:border-cyan-400 focus:outline-none bg-obsidian-950/60 hover:bg-obsidian-850/70 transition-all duration-200 px-5 py-8 sm:py-10 text-center cursor-pointer"
+      >
+        <input
+          id="file-input"
+          type="file"
+          accept=".wav,.flac,audio/wav,audio/x-wav,audio/flac,audio/x-flac"
+          multiple
+          class="hidden"
+        />
+
+        <div class="flex flex-col items-center justify-center gap-3 max-w-xl mx-auto pointer-events-none">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-slate-800 to-obsidian-900 border border-slate-700 group-hover:border-cyan-400/50 group-hover:shadow-[0_0_25px_rgba(34,211,238,0.2)] flex items-center justify-center transition-all duration-200">
+            <svg class="w-7 h-7 text-cyan-400 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-base sm:text-lg font-medium text-white">
+              Drop lossless <span class="text-cyan-300 font-mono">.WAV</span> or <span class="text-violet-300 font-mono">.FLAC</span> masters here
+            </p>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Auto-sorted by leading track number/title. Missing tags predicted from <span class="font-mono text-slate-300 bg-obsidian-800 px-1.5 py-0.5 rounded">01_Artist_Album_Song.wav</span>
+            </p>
+          </div>
+          <div class="pt-1 pointer-events-auto">
+            <button
+              id="upload-trigger-btn"
+              type="button"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-obsidian-950 bg-gradient-to-r from-cyan-400 to-teal-300 hover:from-cyan-300 hover:to-teal-200 shadow-[0_0_24px_rgba(34,211,238,0.25)] transition active:scale-[0.98]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Select Audio Files
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage 2: Master Album Sync Bar & Track Tagging Matrix (Visible once files are loaded) -->
+    <section id="workspace-section" class="hidden flex-col gap-5">
+
+      <!-- Master Album Controls & Encoding Rack Strip -->
+      <div class="rounded-2xl bg-obsidian-900/90 backdrop-blur-xl border border-slate-800/90 ring-1 ring-white/5 p-4 sm:p-5 shadow-lg">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+
+          <!-- Optional Cover Art Tile -->
+          <div class="lg:col-span-2 flex items-center gap-3">
+            <button
+              id="cover-art-btn"
+              type="button"
+              title="Optional: Add cover art embedded into every MP3 ID3v2 tag"
+              class="relative w-16 h-16 rounded-xl bg-obsidian-950 border border-slate-700/90 hover:border-cyan-400/60 overflow-hidden flex flex-col items-center justify-center shrink-0 transition group"
+            >
+              <img id="cover-art-preview" alt="Album cover preview" class="hidden w-full h-full object-cover" />
+              <div id="cover-art-placeholder" class="flex flex-col items-center justify-center text-slate-500 group-hover:text-cyan-300 transition">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                </svg>
+                <span class="text-[10px] font-mono">ART</span>
+              </div>
+            </button>
+            <input id="cover-art-input" type="file" accept="image/jpeg,image/png" class="hidden" />
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-300">Cover Art</div>
+              <div id="cover-art-meta" class="text-[11px] font-mono text-slate-500 truncate">Optional JPG/PNG</div>
+              <button id="cover-art-clear-btn" type="button" class="hidden text-[11px] text-rose-400 hover:text-rose-300 mt-0.5">Remove art</button>
+            </div>
+          </div>
+
+          <!-- Master Synced Album Input -->
+          <div class="lg:col-span-4">
+            <label for="master-album-input" class="flex items-center justify-between text-xs font-medium text-cyan-300 mb-1.5">
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                </svg>
+                MASTER ALBUM (ALL TRACKS SYNCED)
+              </span>
+              <span id="sync-pulse-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LIVE SYNC</span>
+            </label>
+            <input
+              id="master-album-input"
+              data-sync-album="true"
+              type="text"
+              placeholder="Enter album title (syncs everywhere)..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-cyan-500/40 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 text-sm text-white placeholder-slate-500 outline-none transition"
+            />
+          </div>
+
+          <!-- Optional Release Year -->
+          <div class="lg:col-span-1">
+            <label for="master-year-input" class="block text-xs font-medium text-slate-400 mb-1.5 font-mono">YEAR</label>
+            <input
+              id="master-year-input"
+              type="text"
+              maxlength="4"
+              placeholder="2026"
+              class="w-full px-3 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700/80 focus:border-cyan-400 text-sm font-mono text-slate-200 placeholder-slate-600 outline-none transition"
+            />
+          </div>
+
+          <!-- VBR Quality Profile Selector -->
+          <div class="lg:col-span-2">
+            <label for="vbr-quality-select" class="block text-xs font-medium text-slate-400 mb-1.5 font-mono">MP3 PROFILE</label>
+            <select
+              id="vbr-quality-select"
+              class="w-full px-3 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700/80 focus:border-cyan-400 text-sm font-mono text-cyan-200 outline-none transition cursor-pointer"
+            >
+              <option value="0" selected>V0 Extreme (~245k)</option>
+              <option value="1">V1 High (~225k)</option>
+              <option value="2">V2 Standard (~190k)</option>
+            </select>
+          </div>
+
+          <!-- Output Filename Pattern Selector -->
+          <div class="lg:col-span-3">
+            <label for="filename-format-select" class="block text-xs font-medium text-slate-400 mb-1.5 font-mono">ZIP FILENAME FORMAT</label>
+            <select
+              id="filename-format-select"
+              class="w-full px-3 py-2.5 rounded-xl bg-obsidian-950 border border-slate-700/80 focus:border-cyan-400 text-sm font-mono text-slate-200 outline-none transition cursor-pointer"
+            >
+              <option value="track_artist_album_song" selected>01_Artist_Album_Song.mp3</option>
+              <option value="track_artist_song">01 - Artist - Song.mp3</option>
+              <option value="track_song">01 - Song.mp3</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Track Sequence & Metadata Matrix Card -->
+      <div class="rounded-2xl bg-obsidian-900/90 backdrop-blur-xl border border-slate-800/90 ring-1 ring-white/5 shadow-xl overflow-hidden">
+        <!-- Toolbar -->
+        <div class="px-4 sm:px-5 py-3.5 bg-obsidian-850/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <h2 class="text-sm font-semibold tracking-wide text-white uppercase">Track Sequence &amp; Metadata Matrix</h2>
+            <span class="hidden sm:inline-block text-xs font-mono text-slate-500">Order: Track # &rarr; Artist &rarr; Album (Synced) &rarr; Song Name</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="sort-tracks-btn"
+              type="button"
+              title="Re-sort tracks by Track Number / Filename"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-obsidian-900 hover:bg-obsidian-800 border border-slate-700/80 transition"
+            >
+              <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+              </svg>
+              Auto-Sort
+            </button>
+            <button
+              id="add-more-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add Files
+            </button>
+            <button
+              id="clear-all-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition"
+            >
+              Clear All
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Column Headers -->
+        <div class="hidden lg:grid lg:grid-cols-12 gap-3 px-5 py-2.5 bg-obsidian-950/70 border-b border-slate-800/80 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+          <div class="col-span-1 flex items-center gap-1">TRK #</div>
+          <div class="col-span-3 flex items-center justify-between">
+            <span>Artist <span class="text-slate-600">(Unique)</span></span>
+          </div>
+          <div class="col-span-3 flex items-center gap-1.5 text-cyan-400">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+            </svg>
+            Album (Synced)
+          </div>
+          <div class="col-span-3">Song Name <span class="text-slate-600">(Unique)</span></div>
+          <div class="col-span-2 text-right">Status / Controls</div>
+        </div>
+
+        <!-- Track Rows Container -->
+        <div id="track-list" class="divide-y divide-slate-800/70"></div>
+      </div>
+
+      <!-- Stage 3 & Stage 4: Processing Engine & Final ZIP Release Dock -->
+      <div class="rounded-2xl bg-obsidian-900/95 backdrop-blur-xl border border-slate-800/90 ring-1 ring-white/5 p-5 sm:p-6 shadow-[0_16px_50px_rgba(0,0,0,0.6)]">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+
+          <!-- Left: Live Processing Telemetry & Overall Progress -->
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-3 mb-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="pipeline-status-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
+                <span id="pipeline-status-text" class="text-sm font-semibold text-white truncate">
+                  Ready to encode tracks to VBR MP3 &amp; bundle ZIP archive
+                </span>
+              </div>
+              <span id="pipeline-percent-label" class="text-xs font-mono font-semibold text-cyan-300 shrink-0">0%</span>
+            </div>
+
+            <!-- Progress Rail -->
+            <div class="w-full h-2.5 rounded-full bg-obsidian-950 border border-slate-800 overflow-hidden relative">
+              <div
+                id="pipeline-progress-bar"
+                class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-violet-400 to-emerald-400 transition-all duration-200 relative overflow-hidden"
+              ></div>
+            </div>
+
+            <!-- Secondary Telemetry Line -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-xs font-mono text-slate-400">
+              <span id="pipeline-substatus">Verify metadata above, then initiate processing to unlock the ZIP download.</span>
+              <span id="pipeline-zip-stats" class="text-emerald-300 font-medium"></span>
+            </div>
+          </div>
+
+          <!-- Right: Action Controls (Process -> Releases Download Button) -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+
+            <!-- Cancel Button (Shown only while encoding) -->
+            <button
+              id="cancel-process-btn"
+              type="button"
+              class="hidden px-4 py-3 rounded-xl text-sm font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/35 transition"
+            >
+              Abort
+            </button>
+
+            <!-- Step 1 Action: Process & Convert to VBR MP3 + ZIP -->
+            <button
+              id="process-btn"
+              type="button"
+              class="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl text-sm font-semibold text-obsidian-950 bg-gradient-to-r from-cyan-400 via-cyan-300 to-violet-300 hover:from-cyan-300 hover:to-violet-200 shadow-[0_0_28px_rgba(34,211,238,0.3)] disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.99]"
+            >
+              <svg id="process-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+              </svg>
+              <span id="process-btn-label">Process &amp; Pack VBR MP3s</span>
+            </button>
+
+            <!-- Step 2 Action: Released ONLY after processing completes -->
+            <button
+              id="download-zip-btn"
+              type="button"
+              disabled
+              class="hidden inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl text-sm font-bold text-obsidian-950 bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 shadow-[0_0_32px_rgba(52,211,153,0.4)] transition active:scale-[0.99]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span id="download-zip-label">Download ZIP Archive</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="text-center text-xs font-mono text-slate-600 pb-4">
+      100% Client-Side Audio Processing &bull; Files never leave your device &bull; ID3v2.3 UTF-16 Tagging &bull; True LAME VBR MP3
+    </footer>
+  </div>
+
+  <!-- Hidden Audio Element for Track Auditioning -->
+  <audio id="preview-audio" class="hidden"></audio>
+
+  <script>
+    /**
+     * ============================================================================
+     * WAV 2 MP3
+     * Single-File Client-Side Audio Architecture:
+     *   1. Binary Metadata Readers for FLAC (STREAMINFO + VORBIS_COMMENT)
+     *      and WAV (RIFF fmt + LIST/INFO + embedded ID3v2.3/2.4 chunk)
+     *   2. Intelligent Filename Predictor (Track# + Artist_Album_Song)
+     *   3. Real-Time Synchronized Album Editing (Unique Artist & Song per track)
+     *   4. Web Audio Decoding + OfflineAudioContext Mastering-Grade Resampling
+     *   5. True VBR MP3 Encoding via wasm-media-encoders (libmp3lame WASM)
+     *      with automatic lamejs fallback
+     *   6. Spec-Compliant ID3v2.3 Tag Writer (UTF-16 + optional APIC Cover Art)
+     *   7. JSZip Archiver -> Unlocks Final ZIP Download Button
+     * ============================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      // --------------------------------------------------------------------------
+      // Application State
+      // --------------------------------------------------------------------------
+      const state = {
+        tracks: [],               // Array of track objects
+        syncedAlbum: '',          // Always-synced album name across every track
+        coverArt: null,           // { bytes: Uint8Array, mime: string, url: string, name: string }
+        isProcessing: false,      // Lock flag during encoding
+        abortRequested: false,    // User abort signal
+        zipBlob: null,            // Final generated ZIP Blob
+        zipUrl: null,             // ObjectURL for ZIP Blob
+        zipFilename: '',          // Final ZIP filename
+        playingTrackId: null,     // Currently auditioning track ID
+        wasmEncoderInstance: null,// Reusable WASM MP3 encoder instance
+        encoderBackend: 'wasm',   // 'wasm' | 'lamejs'
+        nextId: 1,
+      };
+
+      // --------------------------------------------------------------------------
+      // DOM References
+      // --------------------------------------------------------------------------
+      const dom = {
+        dropzone: document.getElementById('dropzone'),
+        fileInput: document.getElementById('file-input'),
+        uploadTriggerBtn: document.getElementById('upload-trigger-btn'),
+        workspaceSection: document.getElementById('workspace-section'),
+        trackList: document.getElementById('track-list'),
+        masterAlbumInput: document.getElementById('master-album-input'),
+        masterYearInput: document.getElementById('master-year-input'),
+        vbrQualitySelect: document.getElementById('vbr-quality-select'),
+        filenameFormatSelect: document.getElementById('filename-format-select'),
+        syncPulseBadge: document.getElementById('sync-pulse-badge'),
+        coverArtBtn: document.getElementById('cover-art-btn'),
+        coverArtInput: document.getElementById('cover-art-input'),
+        coverArtPreview: document.getElementById('cover-art-preview'),
+        coverArtPlaceholder: document.getElementById('cover-art-placeholder'),
+        coverArtMeta: document.getElementById('cover-art-meta'),
+        coverArtClearBtn: document.getElementById('cover-art-clear-btn'),
+        sortTracksBtn: document.getElementById('sort-tracks-btn'),
+        addMoreBtn: document.getElementById('add-more-btn'),
+        clearAllBtn: document.getElementById('clear-all-btn'),
+        processBtn: document.getElementById('process-btn'),
+        processBtnLabel: document.getElementById('process-btn-label'),
+        cancelProcessBtn: document.getElementById('cancel-process-btn'),
+        downloadZipBtn: document.getElementById('download-zip-btn'),
+        downloadZipLabel: document.getElementById('download-zip-label'),
+        pipelineStatusDot: document.getElementById('pipeline-status-dot'),
+        pipelineStatusText: document.getElementById('pipeline-status-text'),
+        pipelinePercentLabel: document.getElementById('pipeline-percent-label'),
+        pipelineProgressBar: document.getElementById('pipeline-progress-bar'),
+        pipelineSubstatus: document.getElementById('pipeline-substatus'),
+        pipelineZipStats: document.getElementById('pipeline-zip-stats'),
+        statTrackCount: document.getElementById('stat-track-count'),
+        statTotalDuration: document.getElementById('stat-total-duration'),
+        statTotalSize: document.getElementById('stat-total-size'),
+        encoderLed: document.getElementById('encoder-led'),
+        encoderStatusLabel: document.getElementById('encoder-status-label'),
+        toastContainer: document.getElementById('toast-container'),
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
+        confirmOkBtn: document.getElementById('confirm-ok-btn'),
+        previewAudio: document.getElementById('preview-audio'),
+      };
+
+      // --------------------------------------------------------------------------
+      // Utility Helpers
+      // --------------------------------------------------------------------------
+
+      /** Format bytes into readable MB/KB */
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0.0 MB';
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      /** Format seconds into MM:SS */
+      function formatDuration(seconds) {
+        if (!seconds || !isFinite(seconds) || seconds < 0) return '--:--';
+        const total = Math.round(seconds);
+        const mins = Math.floor(total / 60);
+        const secs = total % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      /** Pad track number to 2 digits */
+      function padTrack(num) {
+        if (num === null || num === undefined || num === '') return '';
+        const n = parseInt(num, 10);
+        if (isNaN(n) || n <= 0) return '';
+        return String(n).padStart(2, '0');
+      }
+
+      /** Sanitize filename segments for safe cross-OS ZIP archiving */
+      function sanitizeFilenamePart(str) {
+        return (str || '')
+          .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      /** Yield control back to the browser UI thread so progress bars animate smoothly */
+      function yieldToUI() {
+        return new Promise((resolve) => setTimeout(resolve, 0));
+      }
+
+      /** Custom toast notifications (replaces alert()) */
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'border-cyan-500/40 bg-obsidian-850/95 text-cyan-100',
+          success: 'border-emerald-500/40 bg-obsidian-850/95 text-emerald-100',
+          warning: 'border-amber-500/40 bg-obsidian-850/95 text-amber-100',
+          error: 'border-rose-500/50 bg-obsidian-850/95 text-rose-100',
+        };
+        const dotColors = {
+          info: 'bg-cyan-400',
+          success: 'bg-emerald-400',
+          warning: 'bg-amber-400',
+          error: 'bg-rose-400',
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-xl text-xs sm:text-sm transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+        toast.innerHTML = `
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColors[type] || dotColors.info}"></span>
+          <span class="leading-snug flex-1"></span>
+        `;
+        toast.querySelector('span:last-child').textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 4200);
+      }
+
+      /** Custom confirmation modal (replaces confirm()) */
+      function showConfirm(title, message) {
+        return new Promise((resolve) => {
+          dom.confirmTitle.textContent = title;
+          dom.confirmMessage.textContent = message;
+          dom.confirmModal.classList.remove('hidden');
+
+          const cleanup = (result) => {
+            dom.confirmModal.classList.add('hidden');
+            dom.confirmCancelBtn.removeEventListener('click', onCancel);
+            dom.confirmOkBtn.removeEventListener('click', onOk);
+            resolve(result);
+          };
+          const onCancel = () => cleanup(false);
+          const onOk = () => cleanup(true);
+
+          dom.confirmCancelBtn.addEventListener('click', onCancel);
+          dom.confirmOkBtn.addEventListener('click', onOk);
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // Binary Metadata Parsers (FLAC Vorbis Comments & WAV LIST/INFO + ID3v2)
+      // --------------------------------------------------------------------------
+
+      /** Read a 4-byte ASCII string from a DataView */
+      function readAscii(view, offset, length) {
+        let out = '';
+        const end = Math.min(view.byteLength, offset + length);
+        for (let i = offset; i < end; i++) {
+          const code = view.getUint8(i);
+          if (code === 0) break;
+          out += String.fromCharCode(code);
+        }
+        return out;
+      }
+
+      /** Decode a synchsafe 28-bit integer used in ID3v2 headers/v2.4 frames */
+      function readSynchsafe32(view, offset) {
+        return (
+          ((view.getUint8(offset) & 0x7f) << 21) |
+          ((view.getUint8(offset + 1) & 0x7f) << 14) |
+          ((view.getUint8(offset + 2) & 0x7f) << 7) |
+          (view.getUint8(offset + 3) & 0x7f)
+        );
+      }
+
+      /** Decode an ID3v2 text frame payload supporting Latin-1, UTF-16 BOM, UTF-16BE, UTF-8 */
+      function decodeId3TextFrame(bytes) {
+        if (!bytes || bytes.length < 2) return '';
+        const encoding = bytes[0];
+        const payload = bytes.subarray(1);
+
+        try {
+          let decoded = '';
+          if (encoding === 0) {
+            // ISO-8859-1
+            decoded = new TextDecoder('iso-8859-1').decode(payload);
+          } else if (encoding === 1) {
+            // UTF-16 with BOM
+            if (payload.length >= 2 && payload[0] === 0xfe && payload[1] === 0xff) {
+              decoded = new TextDecoder('utf-16be').decode(payload.subarray(2));
+            } else if (payload.length >= 2 && payload[0] === 0xff && payload[1] === 0xfe) {
+              decoded = new TextDecoder('utf-16le').decode(payload.subarray(2));
+            } else {
+              decoded = new TextDecoder('utf-16le').decode(payload);
+            }
+          } else if (encoding === 2) {
+            // UTF-16BE without BOM
+            decoded = new TextDecoder('utf-16be').decode(payload);
+          } else {
+            // UTF-8
+            decoded = new TextDecoder('utf-8').decode(payload);
+          }
+          return decoded.replace(/\0+$/g, '').trim();
+        } catch {
+          return '';
+        }
+      }
+
+      /** Parse an ID3v2.3 / ID3v2.4 tag starting at startOffset within an ArrayBuffer */
+      function parseId3v2(buffer, startOffset = 0) {
+        const meta = {};
+        if (startOffset + 10 > buffer.byteLength) return meta;
+
+        const view = new DataView(buffer);
+        if (readAscii(view, startOffset, 3) !== 'ID3') return meta;
+
+        const majorVersion = view.getUint8(startOffset + 3);
+        const flags = view.getUint8(startOffset + 5);
+        const tagSize = readSynchsafe32(view, startOffset + 6);
+        let pos = startOffset + 10;
+        const end = Math.min(buffer.byteLength, pos + tagSize);
+
+        // Skip extended header if present
+        if (flags & 0x40) {
+          if (pos + 4 <= end) {
+            const extSize = majorVersion === 4 ? readSynchsafe32(view, pos) : view.getUint32(pos, false);
+            pos += majorVersion === 4 ? extSize : extSize + 4;
+          }
+        }
+
+        while (pos + 10 <= end) {
+          const frameId = readAscii(view, pos, 4);
+          if (!/^[A-Z0-9]{4}$/.test(frameId)) break;
+
+          const frameSize =
+            majorVersion === 4 ? readSynchsafe32(view, pos + 4) : view.getUint32(pos + 4, false);
+          pos += 10;
+          if (frameSize <= 0 || pos + frameSize > end) break;
+
+          const frameBytes = new Uint8Array(buffer, pos, frameSize);
+          if (frameId === 'TIT2') meta.title = decodeId3TextFrame(frameBytes);
+          else if (frameId === 'TPE1') meta.artist = decodeId3TextFrame(frameBytes);
+          else if (frameId === 'TALB') meta.album = decodeId3TextFrame(frameBytes);
+          else if (frameId === 'TRCK') meta.trackNumber = decodeId3TextFrame(frameBytes);
+          else if (frameId === 'TYER' || frameId === 'TDRC') {
+            const yr = decodeId3TextFrame(frameBytes).slice(0, 4);
+            if (/^\d{4}$/.test(yr)) meta.year = yr;
+          }
+
+          pos += frameSize;
+        }
+        return meta;
+      }
+
+      /**
+       * Parse FLAC metadata blocks (STREAMINFO + VORBIS_COMMENT + optional leading ID3v2)
+       */
+      function parseFlacMetadata(buffer) {
+        const result = {
+          artist: '',
+          album: '',
+          title: '',
+          trackNumber: '',
+          year: '',
+          sampleRate: null,
+          channels: null,
+          bitDepth: null,
+          duration: null,
+        };
+
+        const view = new DataView(buffer);
+        let offset = 0;
+
+        // Skip prepended ID3v2 tag if present on a FLAC file
+        if (buffer.byteLength >= 10 && readAscii(view, 0, 3) === 'ID3') {
+          const id3Meta = parseId3v2(buffer, 0);
+          Object.assign(result, id3Meta);
+          const id3Size = readSynchsafe32(view, 6);
+          offset = 10 + id3Size;
+        }
+
+        if (offset + 4 > buffer.byteLength || readAscii(view, offset, 4) !== 'fLaC') {
+          return result;
+        }
+        offset += 4;
+
+        const utf8 = new TextDecoder('utf-8');
+
+        // Iterate FLAC metadata blocks
+        while (offset + 4 <= buffer.byteLength) {
+          const headerByte = view.getUint8(offset);
+          const isLast = (headerByte & 0x80) !== 0;
+          const blockType = headerByte & 0x7f;
+          const blockLength =
+            (view.getUint8(offset + 1) << 16) |
+            (view.getUint8(offset + 2) << 8) |
+            view.getUint8(offset + 3);
+          offset += 4;
+
+          if (offset + blockLength > buffer.byteLength) break;
+
+          if (blockType === 0 && blockLength >= 34) {
+            // STREAMINFO block: sample rate (20 bits), channels (3 bits), bps (5 bits), total samples (36 bits)
+            const b10 = view.getUint8(offset + 10);
+            const b11 = view.getUint8(offset + 11);
+            const b12 = view.getUint8(offset + 12);
+            const b13 = view.getUint8(offset + 13);
+
+            const sampleRate = (b10 << 12) | (b11 << 4) | (b12 >> 4);
+            const channels = ((b12 >> 1) & 0x07) + 1;
+            const bitDepth = (((b12 & 0x01) << 4) | (b13 >> 4)) + 1;
+            const totalSamplesHigh = b13 & 0x0f;
+            const totalSamplesLow = view.getUint32(offset + 14, false);
+            const totalSamples = totalSamplesHigh * 4294967296 + totalSamplesLow;
+
+            result.sampleRate = sampleRate || null;
+            result.channels = channels || null;
+            result.bitDepth = bitDepth || null;
+            if (sampleRate > 0 && totalSamples > 0) {
+              result.duration = totalSamples / sampleRate;
+            }
+          } else if (blockType === 4) {
+            // VORBIS_COMMENT block (little-endian lengths)
+            let p = offset;
+            const blockEnd = offset + blockLength;
+            if (p + 4 <= blockEnd) {
+              const vendorLen = view.getUint32(p, true);
+              p += 4 + vendorLen;
+              if (p + 4 <= blockEnd) {
+                const commentCount = view.getUint32(p, true);
+                p += 4;
+                for (let i = 0; i < commentCount && p + 4 <= blockEnd; i++) {
+                  const len = view.getUint32(p, true);
+                  p += 4;
+                  if (p + len > blockEnd) break;
+                  const commentStr = utf8.decode(new Uint8Array(buffer, p, len));
+                  p += len;
+
+                  const eqIdx = commentStr.indexOf('=');
+                  if (eqIdx > 0) {
+                    const key = commentStr.slice(0, eqIdx).trim().toUpperCase();
+                    const val = commentStr.slice(eqIdx + 1).trim();
+                    if (!val) continue;
+                    if (key === 'TITLE') result.title = val;
+                    else if (key === 'ARTIST') result.artist = val;
+                    else if (key === 'ALBUM') result.album = val;
+                    else if (key === 'TRACKNUMBER' || key === 'TRACK') result.trackNumber = val;
+                    else if (key === 'DATE' || key === 'YEAR') {
+                      const m = val.match(/\d{4}/);
+                      if (m) result.year = m[0];
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          offset += blockLength;
+          if (isLast) break;
+        }
+
+        return result;
+      }
+
+      /**
+       * Parse WAV RIFF chunks (fmt, data, LIST/INFO, and embedded id3 / ID3 chunk)
+       */
+      function parseWavMetadata(buffer) {
+        const result = {
+          artist: '',
+          album: '',
+          title: '',
+          trackNumber: '',
+          year: '',
+          sampleRate: null,
+          channels: null,
+          bitDepth: null,
+          duration: null,
+        };
+
+        if (buffer.byteLength < 12) return result;
+        const view = new DataView(buffer);
+        if (readAscii(view, 0, 4) !== 'RIFF' || readAscii(view, 8, 4) !== 'WAVE') {
+          return result;
+        }
+
+        let offset = 12;
+        let byteRate = 0;
+        let dataSize = 0;
+        const utf8 = new TextDecoder('utf-8');
+
+        while (offset + 8 <= buffer.byteLength) {
+          const chunkId = readAscii(view, offset, 4);
+          const chunkSize = view.getUint32(offset + 4, true);
+          const chunkDataStart = offset + 8;
+
+          if (chunkId === 'fmt ' && chunkSize >= 16 && chunkDataStart + 16 <= buffer.byteLength) {
+            result.channels = view.getUint16(chunkDataStart + 2, true);
+            result.sampleRate = view.getUint32(chunkDataStart + 4, true);
+            byteRate = view.getUint32(chunkDataStart + 8, true);
+            result.bitDepth = view.getUint16(chunkDataStart + 14, true);
+          } else if (chunkId === 'data') {
+            dataSize = chunkSize;
+          } else if (chunkId === 'LIST' && chunkSize >= 4 && chunkDataStart + 4 <= buffer.byteLength) {
+            const listType = readAscii(view, chunkDataStart, 4);
+            if (listType === 'INFO') {
+              let p = chunkDataStart + 4;
+              const listEnd = Math.min(buffer.byteLength, chunkDataStart + chunkSize);
+              while (p + 8 <= listEnd) {
+                const subId = readAscii(view, p, 4);
+                const subSize = view.getUint32(p + 4, true);
+                p += 8;
+                if (p + subSize > listEnd) break;
+                const val = utf8
+                  .decode(new Uint8Array(buffer, p, subSize))
+                  .replace(/\0+$/g, '')
+                  .trim();
+
+                if (val) {
+                  if (subId === 'INAM' && !result.title) result.title = val;
+                  else if (subId === 'IART' && !result.artist) result.artist = val;
+                  else if (subId === 'IPRD' && !result.album) result.album = val;
+                  else if ((subId === 'ITRK' || subId === 'TRCK') && !result.trackNumber) result.trackNumber = val;
+                  else if (subId === 'ICRD' && !result.year) {
+                    const m = val.match(/\d{4}/);
+                    if (m) result.year = m[0];
+                  }
+                }
+                p += subSize + (subSize % 2); // RIFF word alignment
+              }
+            }
+          } else if (chunkId.toLowerCase() === 'id3 ' && chunkDataStart + 10 <= buffer.byteLength) {
+            // Embedded ID3v2 chunk (used by Ableton, Logic, Reaper, Izotope, etc.)
+            const id3Meta = parseId3v2(buffer, chunkDataStart);
+            if (id3Meta.title) result.title = id3Meta.title;
+            if (id3Meta.artist) result.artist = id3Meta.artist;
+            if (id3Meta.album) result.album = id3Meta.album;
+            if (id3Meta.trackNumber) result.trackNumber = id3Meta.trackNumber;
+            if (id3Meta.year) result.year = id3Meta.year;
+          }
+
+          // Advance to next chunk (chunks are 2-byte aligned)
+          offset = chunkDataStart + chunkSize + (chunkSize % 2);
+        }
+
+        if (byteRate > 0 && dataSize > 0) {
+          result.duration = dataSize / byteRate;
+        }
+        return result;
+      }
+
+      // --------------------------------------------------------------------------
+      // Filename Metadata Predictor (Track # + Artist_Album_Song)
+      // --------------------------------------------------------------------------
+
+      /**
+       * Predict Track #, Artist, Album, and Song Name from filename.
+       * Expected pattern: [Track#]_Artist_Album_Song.wav/.flac
+       * Also handles Artist_Album_Song.wav or 01 - Artist_Album_Song.flac gracefully.
+       */
+      function predictFromFilename(filename) {
+        const baseName = filename.replace(/\.(wav|flac)$/i, '').trim();
+        let leadingTrackNum = null;
+        let remainder = baseName;
+
+        // First check if the filename starts with a track number + delimiter (e.g., "01_...", "01 - ...", "01. ...")
+        const leadingMatch = baseName.match(/^(\d{1,3})\s*(?:[_.\-)]|\s+-\s+|\s+)\s*(.+)$/);
+        if (leadingMatch) {
+          leadingTrackNum = parseInt(leadingMatch[1], 10);
+          remainder = leadingMatch[2].trim();
+        } else {
+          // Check pure numeric prefix without obvious delimiter only if separated by underscore
+          const rawParts = baseName.split('_');
+          if (rawParts.length >= 2 && /^\d{1,3}$/.test(rawParts[0].trim())) {
+            leadingTrackNum = parseInt(rawParts[0].trim(), 10);
+            remainder = rawParts.slice(1).join('_');
+          }
+        }
+
+        // Split remainder by underscore (_) for Artist_Album_Song
+        const parts = remainder
+          .split('_')
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+
+        let artist = '';
+        let album = '';
+        let title = '';
+
+        if (parts.length >= 3) {
+          artist = parts[0];
+          album = parts[1];
+          // Join any additional underscore segments in the song title cleanly with spaces
+          title = parts.slice(2).join(' ');
+        } else if (parts.length === 2) {
+          artist = parts[0];
+          title = parts[1];
+        } else if (parts.length === 1) {
+          title = parts[0];
+        } else {
+          title = baseName;
+        }
+
+        return {
+          leadingTrackNum,
+          artist,
+          album,
+          title,
+          baseName,
+        };
+      }
+
+      /** Extract clean integer track number from metadata string like "03/12" or "3" */
+      function parseTrackNumInt(val) {
+        if (val === null || val === undefined) return null;
+        const m = String(val).match(/^\s*(\d+)/);
+        return m ? parseInt(m[1], 10) : null;
+      }
+
+      // --------------------------------------------------------------------------
+      // Track Ingestion & Sorting
+      // --------------------------------------------------------------------------
+
+      async function handleFiles(fileList) {
+        if (state.isProcessing) {
+          showToast('Wait for current processing to finish or abort before adding files.', 'warning');
+          return;
+        }
+
+        const incoming = Array.from(fileList || []).filter((file) => {
+          const ext = file.name.toLowerCase();
+          return ext.endsWith('.wav') || ext.endsWith('.flac');
+        });
+
+        const rejectedCount = (fileList ? fileList.length : 0) - incoming.length;
+        if (rejectedCount > 0) {
+          showToast(`Skipped ${rejectedCount} unsupported file(s). Only .WAV and .FLAC are accepted.`, 'warning');
+        }
+
+        if (incoming.length === 0) return;
+
+        invalidateProcessedArchive();
+
+        const newlyParsed = [];
+        for (const file of incoming) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const isFlac = file.name.toLowerCase().endsWith('.flac');
+            const embedded = isFlac ? parseFlacMetadata(buffer) : parseWavMetadata(buffer);
+            const predicted = predictFromFilename(file.name);
+
+            const hasEmbeddedCore = Boolean(embedded.artist || embedded.album || embedded.title);
+            const usedPrediction = Boolean(
+              (!embedded.artist && predicted.artist) ||
+              (!embedded.album && predicted.album) ||
+              (!embedded.title && predicted.title)
+            );
+
+            let metaSource = 'predicted';
+            if (hasEmbeddedCore && !usedPrediction) metaSource = 'embedded';
+            else if (hasEmbeddedCore && usedPrediction) metaSource = 'hybrid';
+
+            // Track number: prioritize filename leading number for initial ordering as requested,
+            // falling back to embedded track number
+            const embeddedTrackInt = parseTrackNumInt(embedded.trackNumber);
+            const initialTrackNum =
+              predicted.leadingTrackNum !== null ? predicted.leadingTrackNum : embeddedTrackInt;
+
+            newlyParsed.push({
+              id: state.nextId++,
+              file,
+              filename: file.name,
+              format: isFlac ? 'FLAC' : 'WAV',
+              size: file.size,
+              sampleRate: embedded.sampleRate,
+              channels: embedded.channels,
+              bitDepth: embedded.bitDepth,
+              duration: embedded.duration,
+              trackNum: initialTrackNum,
+              sortPrefixNum: predicted.leadingTrackNum,
+              artist: embedded.artist || predicted.artist || '',
+              album: embedded.album || predicted.album || '',
+              title: embedded.title || predicted.title || predicted.baseName,
+              year: embedded.year || '',
+              metaSource,
+              status: 'idle',        // idle | decoding | resampling | encoding | tagging | done | error
+              progress: 0,
+              encodedSize: 0,
+              previewUrl: null,
+            });
+          } catch (err) {
+            console.error('Error parsing file:', file.name, err);
+            showToast(`Could not read headers for ${file.name}; using filename prediction.`, 'warning');
+            const predicted = predictFromFilename(file.name);
+            newlyParsed.push({
+              id: state.nextId++,
+              file,
+              filename: file.name,
+              format: file.name.toLowerCase().endsWith('.flac') ? 'FLAC' : 'WAV',
+              size: file.size,
+              sampleRate: null,
+              channels: null,
+              bitDepth: null,
+              duration: null,
+              trackNum: predicted.leadingTrackNum,
+              sortPrefixNum: predicted.leadingTrackNum,
+              artist: predicted.artist || '',
+              album: predicted.album || '',
+              title: predicted.title || predicted.baseName,
+              year: '',
+              metaSource: 'predicted',
+              status: 'idle',
+              progress: 0,
+              encodedSize: 0,
+              previewUrl: null,
+            });
+          }
+        }
+
+        state.tracks.push(...newlyParsed);
+
+        // Sort tracks by track number / track title (first part of filename)
+        sortTracksInternal();
+
+        // Determine synced album if not yet set, picking the most frequent detected album name
+        if (!state.syncedAlbum) {
+          const albumCounts = new Map();
+          for (const t of state.tracks) {
+            if (t.album) {
+              albumCounts.set(t.album, (albumCounts.get(t.album) || 0) + 1);
+            }
+          }
+          let bestAlbum = '';
+          let bestCount = 0;
+          for (const [name, count] of albumCounts.entries()) {
+            if (count > bestCount) {
+              bestAlbum = name;
+              bestCount = count;
+            }
+          }
+          state.syncedAlbum = bestAlbum;
+        }
+
+        // Enforce album synchronization across all tracks immediately
+        for (const t of state.tracks) {
+          t.album = state.syncedAlbum;
+        }
+        dom.masterAlbumInput.value = state.syncedAlbum;
+
+        // Populate release year if detected and master year is empty
+        if (!dom.masterYearInput.value.trim()) {
+          const foundYear = state.tracks.find((t) => t.year)?.year || '';
+          if (foundYear) dom.masterYearInput.value = foundYear;
+        }
+
+        // Fill sequential track numbers for any tracks lacking one after sorting
+        assignMissingTrackNumbers();
+
+        renderWorkspace();
+        showToast(`Loaded & ordered ${newlyParsed.length} lossless track${newlyParsed.length === 1 ? '' : 's'}.`, 'success');
+      }
+
+      /**
+       * Sort tracks by leading track number (from filename / trackNum),
+       * falling back to natural alphanumeric sort by track title / filename.
+       */
+      function sortTracksInternal() {
+        state.tracks.sort((a, b) => {
+          const numA = a.trackNum !== null && !isNaN(a.trackNum) ? a.trackNum : null;
+          const numB = b.trackNum !== null && !isNaN(b.trackNum) ? b.trackNum : null;
+
+          if (numA !== null && numB !== null && numA !== numB) {
+            return numA - numB;
+          }
+          if (numA !== null && numB === null) return -1;
+          if (numA === null && numB !== null) return 1;
+
+          // Natural sort by filename (which starts with track title when unnumbered)
+          return a.filename.localeCompare(b.filename, undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          });
+        });
+      }
+
+      /** Assign clean 1-based track numbers only for tracks that had no number */
+      function assignMissingTrackNumbers() {
+        const allMissing = state.tracks.every((t) => t.trackNum === null || isNaN(t.trackNum));
+        if (allMissing) {
+          state.tracks.forEach((t, idx) => {
+            t.trackNum = idx + 1;
+          });
+        } else {
+          let maxNum = state.tracks.reduce(
+            (max, t) => (t.trackNum !== null && !isNaN(t.trackNum) ? Math.max(max, t.trackNum) : max),
+            0
+          );
+          state.tracks.forEach((t) => {
+            if (t.trackNum === null || isNaN(t.trackNum)) {
+              t.trackNum = ++maxNum;
+            }
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // Live Album Sync Controller
+      // --------------------------------------------------------------------------
+
+      /**
+       * Synchronizes the album name across ALL track objects and ALL visible album inputs
+       * simultaneously without re-rendering DOM or interrupting cursor position.
+       */
+      let syncPulseTimer = null;
+      function syncAlbumEverywhere(newAlbumValue, sourceElement) {
+        state.syncedAlbum = newAlbumValue;
+        for (const track of state.tracks) {
+          track.album = newAlbumValue;
+        }
+
+        const allAlbumInputs = document.querySelectorAll('[data-sync-album="true"]');
+        allAlbumInputs.forEach((inputEl) => {
+          if (inputEl !== sourceElement) {
+            inputEl.value = newAlbumValue;
+          }
+        });
+
+        // Subtle visual feedback pulse on the LIVE SYNC badge
+        dom.syncPulseBadge.classList.add('bg-cyan-400', 'text-obsidian-950');
+        dom.syncPulseBadge.classList.remove('bg-cyan-500/15', 'text-cyan-300');
+        clearTimeout(syncPulseTimer);
+        syncPulseTimer = setTimeout(() => {
+          dom.syncPulseBadge.classList.remove('bg-cyan-400', 'text-obsidian-950');
+          dom.syncPulseBadge.classList.add('bg-cyan-500/15', 'text-cyan-300');
+        }, 280);
+
+        invalidateProcessedArchive();
+      }
+
+      // --------------------------------------------------------------------------
+      // Archive Invalidation (Locks Download Button whenever edits occur)
+      // --------------------------------------------------------------------------
+
+      function invalidateProcessedArchive() {
+        if (state.zipUrl) {
+          URL.revokeObjectURL(state.zipUrl);
+          state.zipUrl = null;
+        }
+        state.zipBlob = null;
+        state.zipFilename = '';
+
+        // Hide & disable Download button until re-processed
+        dom.downloadZipBtn.classList.add('hidden');
+        dom.downloadZipBtn.disabled = true;
+
+        if (!state.isProcessing && state.tracks.length > 0) {
+          dom.pipelineStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0';
+          dom.pipelineStatusText.textContent = 'Ready to encode tracks to VBR MP3 & bundle ZIP archive';
+          dom.pipelinePercentLabel.textContent = '0%';
+          dom.pipelineProgressBar.style.width = '0%';
+          dom.pipelineSubstatus.textContent = 'Verify metadata above, then process to unlock the ZIP download.';
+          dom.pipelineZipStats.textContent = '';
+
+          // Reset per-track statuses visually if previously completed
+          state.tracks.forEach((t) => {
+            if (t.status === 'done' || t.status === 'error') {
+              t.status = 'idle';
+              t.progress = 0;
+              updateTrackRowProgress(t);
+            }
+          });
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // Rendering & UI Updates
+      // --------------------------------------------------------------------------
+
+      function updateTelemetryHeader() {
+        const count = state.tracks.length;
+        dom.statTrackCount.textContent = String(count).padStart(2, '0');
+
+        const totalSize = state.tracks.reduce((sum, t) => sum + (t.size || 0), 0);
+        dom.statTotalSize.textContent = formatBytes(totalSize);
+
+        const knownDurations = state.tracks.filter((t) => t.duration && isFinite(t.duration));
+        if (knownDurations.length > 0) {
+          const totalSec = knownDurations.reduce((sum, t) => sum + t.duration, 0);
+          dom.statTotalDuration.textContent = formatDuration(totalSec);
+        } else {
+          dom.statTotalDuration.textContent = '--:--';
+        }
+      }
+
+      function renderWorkspace() {
+        updateTelemetryHeader();
+
+        if (state.tracks.length === 0) {
+          dom.workspaceSection.classList.add('hidden');
+          dom.workspaceSection.classList.remove('flex');
+          dom.trackList.innerHTML = '';
+          stopPreviewAudio();
+          return;
+        }
+
+        dom.workspaceSection.classList.remove('hidden');
+        dom.workspaceSection.classList.add('flex');
+        dom.trackList.innerHTML = '';
+
+        state.tracks.forEach((track, index) => {
+          const row = document.createElement('div');
+          row.dataset.trackId = String(track.id);
+          row.className =
+            'group px-4 sm:px-5 py-4 hover:bg-obsidian-850/60 transition-colors duration-150 relative';
+
+          // Metadata source pill styling
+          const sourceBadgeMap = {
+            embedded: {
+              label: 'EMBEDDED',
+              cls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+            },
+            hybrid: {
+              label: 'HYBRID',
+              cls: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/25',
+            },
+            predicted: {
+              label: 'PREDICTED',
+              cls: 'bg-violet-500/10 text-violet-300 border-violet-500/25',
+            },
+          };
+          const badge = sourceBadgeMap[track.metaSource] || sourceBadgeMap.predicted;
+
+          // Audio spec text (e.g., 48.0kHz / 24-bit)
+          const specParts = [track.format];
+          if (track.sampleRate) specParts.push(`${(track.sampleRate / 1000).toFixed(1)}kHz`);
+          if (track.bitDepth) specParts.push(`${track.bitDepth}-bit`);
+          if (track.duration) specParts.push(formatDuration(track.duration));
+          specParts.push(formatBytes(track.size));
+
+          const isPlaying = state.playingTrackId === track.id;
+
+          row.innerHTML = `
+            <!-- Main Responsive Grid: Track # | Artist | Album (Synced) | Song Name | Controls -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+
+              <!-- Column 1: Track # + Reorder + Audition -->
+              <div class="lg:col-span-1 flex items-center justify-between lg:justify-start gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-action="play"
+                    title="${isPlaying ? 'Pause preview' : 'Preview audio'}"
+                    class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition ${
+                      isPlaying
+                        ? 'bg-cyan-400 text-obsidian-950 border-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
+                        : 'bg-obsidian-950 text-slate-300 hover:text-cyan-300 border-slate-700/80 hover:border-cyan-400/50'
+                    }"
+                  >
+                    ${
+                      isPlaying
+                        ? '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>'
+                        : '<svg class="w-3.5 h-3.5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
+                    }
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    max="999"
+                    data-field="trackNum"
+                    aria-label="Track number"
+                    value="${track.trackNum !== null && !isNaN(track.trackNum) ? track.trackNum : ''}"
+                    class="w-12 px-1.5 py-2 rounded-lg bg-obsidian-950 border border-slate-700/80 focus:border-cyan-400 text-center text-xs font-mono font-semibold text-cyan-300 outline-none transition"
+                  />
+                </div>
+
+                <!-- Mobile-only metadata badge & remove -->
+                <div class="flex lg:hidden items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono border ${badge.cls}">${badge.label}</span>
+                  <button type="button" data-action="move-up" ${index === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-obsidian-950 border border-slate-800 text-slate-400 disabled:opacity-30" title="Move up">&uarr;</button>
+                  <button type="button" data-action="move-down" ${index === state.tracks.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-obsidian-950 border border-slate-800 text-slate-400 disabled:opacity-30" title="Move down">&darr;</button>
+                  <button type="button" data-action="remove" class="p-1.5 rounded-lg bg-obsidian-950 border border-slate-800 text-rose-400 hover:bg-rose-500/15" title="Remove track">&times;</button>
+                </div>
+              </div>
+
+              <!-- Column 2: Artist (Unique per track - NOT synced) -->
+              <div class="lg:col-span-3">
+                <label class="block lg:hidden text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Artist (Unique)</label>
+                <input
+                  type="text"
+                  data-field="artist"
+                  placeholder="Artist name..."
+                  class="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-700/80 focus:border-violet-400 focus:ring-2 focus:ring-violet-400/15 text-sm text-slate-100 placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <!-- Column 3: Album (ALWAYS IN SYNC across all rows) -->
+              <div class="lg:col-span-3">
+                <label class="flex lg:hidden items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-cyan-400 mb-1">
+                  <span>Album (Live Synced)</span>
+                </label>
+                <div class="relative">
+                  <input
+                    type="text"
+                    data-field="album"
+                    data-sync-album="true"
+                    placeholder="Album name (synced)..."
+                    class="w-full pl-3 pr-7 py-2 rounded-xl bg-obsidian-950 border border-cyan-500/35 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 text-sm text-cyan-50 placeholder-slate-600 outline-none transition"
+                  />
+                  <svg class="pointer-events-none w-3.5 h-3.5 text-cyan-500/60 absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Column 4: Song Name (Unique per track - NOT synced) -->
+              <div class="lg:col-span-3">
+                <label class="block lg:hidden text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Song Name (Unique)</label>
+                <input
+                  type="text"
+                  data-field="title"
+                  placeholder="Song title..."
+                  class="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-700/80 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/15 text-sm font-medium text-white placeholder-slate-600 outline-none transition"
+                />
+              </div>
+
+              <!-- Column 5: Status Pill + Desktop Row Controls -->
+              <div class="lg:col-span-2 flex items-center justify-between lg:justify-end gap-1.5">
+                <span data-role="status-pill" class="px-2 py-1 rounded-lg text-[10px] font-mono font-medium border ${badge.cls}">
+                  ${badge.label}
+                </span>
+
+                <div class="hidden lg:flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-action="move-up"
+                    ${index === 0 ? 'disabled' : ''}
+                    title="Move track up"
+                    class="w-7 h-7 rounded-lg bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/></svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-action="move-down"
+                    ${index === state.tracks.length - 1 ? 'disabled' : ''}
+                    title="Move track down"
+                    class="w-7 h-7 rounded-lg bg-obsidian-950 hover:bg-obsidian-800 border border-slate-800 text-slate-400 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-action="remove"
+                    title="Remove track"
+                    class="w-7 h-7 rounded-lg bg-obsidian-950 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 flex items-center justify-center transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-row: Source filename, audio specs & per-track encoding progress bar -->
+            <div class="mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                <span class="truncate max-w-xs sm:max-w-md text-slate-400" data-role="filename-label"></span>
+                <span class="text-slate-600">&bull;</span>
+                <span>${specParts.join(' &middot; ')}</span>
+              </div>
+              <div data-role="track-progress-wrap" class="hidden items-center gap-2 sm:w-48 shrink-0">
+                <div class="flex-1 h-1.5 rounded-full bg-obsidian-950 overflow-hidden border border-slate-800">
+                  <div data-role="track-progress-fill" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-150"></div>
+                </div>
+                <span data-role="track-progress-pct" class="text-[10px] text-cyan-300 w-8 text-right">0%</span>
+              </div>
+            </div>
+          `;
+
+          // Safely set input values and filename via DOM properties (prevents HTML injection)
+          const artistInput = row.querySelector('[data-field="artist"]');
+          const albumInput = row.querySelector('[data-field="album"]');
+          const titleInput = row.querySelector('[data-field="title"]');
+          const trackNumInput = row.querySelector('[data-field="trackNum"]');
+          row.querySelector('[data-role="filename-label"]').textContent = track.filename;
+
+          artistInput.value = track.artist;
+          albumInput.value = state.syncedAlbum;
+          titleInput.value = track.title;
+
+          // Bind input listeners
+          trackNumInput.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            track.trackNum = isNaN(val) ? null : val;
+            invalidateProcessedArchive();
+          });
+
+          artistInput.addEventListener('input', (e) => {
+            track.artist = e.target.value;
+            invalidateProcessedArchive();
+          });
+
+          albumInput.addEventListener('input', (e) => {
+            syncAlbumEverywhere(e.target.value, e.target);
+          });
+
+          titleInput.addEventListener('input', (e) => {
+            track.title = e.target.value;
+            invalidateProcessedArchive();
+          });
+
+          // Bind row action buttons
+          row.querySelector('[data-action="play"]').addEventListener('click', () => togglePreviewAudio(track));
+
+          row.querySelectorAll('[data-action="move-up"]').forEach((btn) =>
+            btn.addEventListener('click', () => moveTrack(index, -1))
+          );
+          row.querySelectorAll('[data-action="move-down"]').forEach((btn) =>
+            btn.addEventListener('click', () => moveTrack(index, 1))
+          );
+          row.querySelectorAll('[data-action="remove"]').forEach((btn) =>
+            btn.addEventListener('click', () => removeTrack(track.id))
+          );
+
+          dom.trackList.appendChild(row);
+          updateTrackRowProgress(track);
+        });
+      }
+
+      /** Update an individual track row's status pill & mini progress bar without full DOM re-render */
+      function updateTrackRowProgress(track) {
+        const row = dom.trackList.querySelector(`[data-track-id="${track.id}"]`);
+        if (!row) return;
+
+        const pill = row.querySelector('[data-role="status-pill"]');
+        const wrap = row.querySelector('[data-role="track-progress-wrap"]');
+        const fill = row.querySelector('[data-role="track-progress-fill"]');
+        const pct = row.querySelector('[data-role="track-progress-pct"]');
+
+        if (track.status === 'idle') {
+          wrap.classList.add('hidden');
+          wrap.classList.remove('flex');
+          const map = {
+            embedded: ['EMBEDDED', 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'],
+            hybrid: ['HYBRID', 'bg-cyan-500/10 text-cyan-300 border-cyan-500/25'],
+            predicted: ['PREDICTED', 'bg-violet-500/10 text-violet-300 border-violet-500/25'],
+          };
+          const [txt, cls] = map[track.metaSource] || map.predicted;
+          pill.textContent = txt;
+          pill.className = `px-2 py-1 rounded-lg text-[10px] font-mono font-medium border ${cls}`;
+          return;
+        }
+
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
+        const clamped = Math.max(0, Math.min(100, Math.round(track.progress)));
+        fill.style.width = `${clamped}%`;
+        pct.textContent = `${clamped}%`;
+
+        const statusStyles = {
+          queued: ['QUEUED', 'bg-slate-800 text-slate-400 border-slate-700'],
+          decoding: ['DECODING', 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'],
+          resampling: ['RESAMPLING', 'bg-violet-500/15 text-violet-300 border-violet-500/40'],
+          encoding: ['ENCODING VBR', 'bg-amber-500/15 text-amber-300 border-amber-400/40'],
+          tagging: ['ID3v2 TAG', 'bg-cyan-500/15 text-cyan-200 border-cyan-400/40'],
+          done: [
+            `MP3 ${formatBytes(track.encodedSize)}`,
+            'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
+          ],
+          error: ['FAILED', 'bg-rose-500/15 text-rose-300 border-rose-500/40'],
+        };
+
+        const [label, cls] = statusStyles[track.status] || statusStyles.queued;
+        pill.textContent = label;
+        pill.className = `px-2 py-1 rounded-lg text-[10px] font-mono font-medium border ${cls}`;
+      }
+
+      function moveTrack(index, delta) {
+        if (state.isProcessing) return;
+        const target = index + delta;
+        if (target < 0 || target >= state.tracks.length) return;
+        const [item] = state.tracks.splice(index, 1);
+        state.tracks.splice(target, 0, item);
+
+        // Keep track numbers aligned with manual sequence
+        state.tracks.forEach((t, i) => {
+          t.trackNum = i + 1;
+        });
+        invalidateProcessedArchive();
+        renderWorkspace();
+      }
+
+      function removeTrack(trackId) {
+        if (state.isProcessing) return;
+        const idx = state.tracks.findIndex((t) => t.id === trackId);
+        if (idx === -1) return;
+        const [removed] = state.tracks.splice(idx, 1);
+        if (removed.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+        if (state.playingTrackId === trackId) stopPreviewAudio();
+        invalidateProcessedArchive();
+        renderWorkspace();
+      }
+
+      // --------------------------------------------------------------------------
+      // Track Audition / Audio Preview
+      // --------------------------------------------------------------------------
+
+      function stopPreviewAudio() {
+        dom.previewAudio.pause();
+        dom.previewAudio.removeAttribute('src');
+        state.playingTrackId = null;
+      }
+
+      function togglePreviewAudio(track) {
+        if (state.playingTrackId === track.id) {
+          stopPreviewAudio();
+          renderWorkspace();
+          return;
+        }
+
+        if (!track.previewUrl) {
+          track.previewUrl = URL.createObjectURL(track.file);
+        }
+        dom.previewAudio.src = track.previewUrl;
+        dom.previewAudio
+          .play()
+          .then(() => {
+            state.playingTrackId = track.id;
+            renderWorkspace();
+          })
+          .catch(() => {
+            showToast('Browser could not preview this audio codec directly.', 'warning');
+          });
+      }
+
+      dom.previewAudio.addEventListener('ended', () => {
+        state.playingTrackId = null;
+        renderWorkspace();
+      });
+
+      // --------------------------------------------------------------------------
+      // Spec-Compliant ID3v2.3 Binary Tag Writer (UTF-16 LE w/ BOM + APIC Cover)
+      // --------------------------------------------------------------------------
+
+      /** Encode integer as 4-byte ID3v2 synchsafe integer */
+      function encodeSynchsafe32(value) {
+        return [
+          (value >> 21) & 0x7f,
+          (value >> 14) & 0x7f,
+          (value >> 7) & 0x7f,
+          value & 0x7f,
+        ];
+      }
+
+      /** Encode string as UTF-16LE with BOM (0xFF 0xFE) for universal ID3v2.3 compatibility */
+      function encodeUtf16LeWithBom(str) {
+        const out = new Uint8Array(2 + str.length * 2);
+        out[0] = 0xff;
+        out[1] = 0xfe;
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          out[2 + i * 2] = code & 0xff;
+          out[2 + i * 2 + 1] = (code >> 8) & 0xff;
+        }
+        return out;
+      }
+
+      /** Build a single ID3v2.3 text frame (TIT2, TPE1, TALB, TRCK, TYER, TENC) */
+      function buildId3TextFrame(frameId, text) {
+        if (!text) return null;
+        const encoded = encodeUtf16LeWithBom(String(text));
+        const bodyLen = 1 + encoded.length; // 1 byte encoding flag (0x01 = UTF-16 w/ BOM)
+        const frame = new Uint8Array(10 + bodyLen);
+
+        for (let i = 0; i < 4; i++) frame[i] = frameId.charCodeAt(i);
+        // ID3v2.3 uses standard 32-bit big-endian frame sizes
+        frame[4] = (bodyLen >> 24) & 0xff;
+        frame[5] = (bodyLen >> 16) & 0xff;
+        frame[6] = (bodyLen >> 8) & 0xff;
+        frame[7] = bodyLen & 0xff;
+        // Flags = 0x00, 0x00
+        frame[10] = 0x01; // UTF-16 with BOM
+        frame.set(encoded, 11);
+        return frame;
+      }
+
+      /** Build an ID3v2.3 APIC (Attached Picture) frame for optional Cover Art */
+      function buildId3ApicFrame(coverArt) {
+        if (!coverArt || !coverArt.bytes || !coverArt.bytes.length) return null;
+        const mime = coverArt.mime || 'image/jpeg';
+        const mimeBytes = new Uint8Array(mime.length + 1);
+        for (let i = 0; i < mime.length; i++) mimeBytes[i] = mime.charCodeAt(i);
+        mimeBytes[mime.length] = 0x00;
+
+        // Body: [Encoding 0x00] [MIME\0] [PictureType 0x03 Front Cover] [Desc\0] [ImageBytes]
+        const bodyLen = 1 + mimeBytes.length + 1 + 1 + coverArt.bytes.length;
+        const frame = new Uint8Array(10 + bodyLen);
+
+        frame[0] = 0x41; // 'A'
+        frame[1] = 0x50; // 'P'
+        frame[2] = 0x49; // 'I'
+        frame[3] = 0x43; // 'C'
+        frame[4] = (bodyLen >> 24) & 0xff;
+        frame[5] = (bodyLen >> 16) & 0xff;
+        frame[6] = (bodyLen >> 8) & 0xff;
+        frame[7] = bodyLen & 0xff;
+
+        let p = 10;
+        frame[p++] = 0x00; // ISO-8859-1 description encoding
+        frame.set(mimeBytes, p);
+        p += mimeBytes.length;
+        frame[p++] = 0x03; // Cover (front)
+        frame[p++] = 0x00; // Empty description null terminator
+        frame.set(coverArt.bytes, p);
+        return frame;
+      }
+
+      /** Assemble complete ID3v2.3 header Uint8Array */
+      function createId3v2Tag({ title, artist, album, trackNum, totalTracks, year, encoderNote, coverArt }) {
+        const frames = [
+          buildId3TextFrame('TIT2', title),
+          buildId3TextFrame('TPE1', artist),
+          buildId3TextFrame('TALB', album),
+          buildId3TextFrame(
+            'TRCK',
+            trackNum ? `${trackNum}${totalTracks ? '/' + totalTracks : ''}` : ''
+          ),
+          buildId3TextFrame('TYER', year),
+          buildId3TextFrame('TENC', encoderNote),
+          buildId3ApicFrame(coverArt),
+        ].filter(Boolean);
+
+        const totalFramesSize = frames.reduce((sum, f) => sum + f.length, 0);
+        const tag = new Uint8Array(10 + totalFramesSize);
+
+        // Header: "ID3" + v2.3.0 + flags 0 + synchsafe size
+        tag[0] = 0x49; // 'I'
+        tag[1] = 0x44; // 'D'
+        tag[2] = 0x33; // '3'
+        tag[3] = 0x03; // Major version 3
+        tag[4] = 0x00; // Revision 0
+        tag[5] = 0x00; // Flags
+        const ss = encodeSynchsafe32(totalFramesSize);
+        tag[6] = ss[0];
+        tag[7] = ss[1];
+        tag[8] = ss[2];
+        tag[9] = ss[3];
+
+        let offset = 10;
+        for (const f of frames) {
+          tag.set(f, offset);
+          offset += f.length;
+        }
+        return tag;
+      }
+
+      // --------------------------------------------------------------------------
+      // Audio Decoding, Mastering-Grade Resampling & True VBR MP3 Encoding
+      // --------------------------------------------------------------------------
+
+      /** Initialize reusable libmp3lame WASM encoder with multi-CDN + lamejs fallback */
+      async function getMp3EncoderBackend() {
+        if (state.wasmEncoderInstance) {
+          return { type: 'wasm', encoder: state.wasmEncoderInstance };
+        }
+
+        if (window.WasmMediaEncoder) {
+          // Try jsDelivr WASM first, then default unpkg WASM
+          const wasmSources = [
+            () =>
+              window.WasmMediaEncoder.createEncoder(
+                'audio/mpeg',
+                'https://cdn.jsdelivr.net/npm/wasm-media-encoders@0.7.0/wasm/mp3.wasm'
+              ),
+            () => window.WasmMediaEncoder.createMp3Encoder(),
+          ];
+
+          for (const loader of wasmSources) {
+            try {
+              const encoder = await loader();
+              state.wasmEncoderInstance = encoder;
+              state.encoderBackend = 'wasm';
+              dom.encoderStatusLabel.textContent = 'LAME WASM VBR';
+              dom.encoderLed.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-glow';
+              return { type: 'wasm', encoder };
+            } catch (err) {
+              console.warn('WASM encoder source failed, trying next fallback:', err);
+            }
+          }
+        }
+
+        if (window.lamejs) {
+          state.encoderBackend = 'lamejs';
+          dom.encoderStatusLabel.textContent = 'LAMEJS 320K FALLBACK';
+          dom.encoderLed.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+          return { type: 'lamejs', encoder: null };
+        }
+
+        throw new Error('No MP3 encoder engine could be initialized. Check internet connection for WASM/JS CDN.');
+      }
+
+      /**
+       * Resample AudioBuffer to an MPEG-1 compliant sample rate (44.1kHz or 48kHz)
+       * if source is hi-res (e.g., 88.2kHz, 96kHz, 192kHz) using browser native OfflineAudioContext.
+       */
+      async function ensureMp3CompatibleSampleRate(audioBuffer) {
+        const validRates = [32000, 44100, 48000];
+        if (validRates.includes(audioBuffer.sampleRate)) {
+          return audioBuffer;
+        }
+
+        // Preserve integer ratio where possible (96k/192k -> 48k, 88.2k/176.4k -> 44.1k)
+        const targetRate = audioBuffer.sampleRate % 48000 === 0 ? 48000 : 44100;
+        const channels = Math.min(audioBuffer.numberOfChannels, 2);
+        const targetLength = Math.ceil(audioBuffer.duration * targetRate);
+
+        const offlineCtx = new OfflineAudioContext(channels, targetLength, targetRate);
+        const source = offlineCtx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(offlineCtx.destination);
+        source.start(0);
+
+        return await offlineCtx.startRendering();
+      }
+
+      /** Clamp a Float32Array slice cleanly to [-1.0, 1.0] to prevent encoder clipping artifacts */
+      function copyAndClampFloat32(channelData, start, end) {
+        const len = end - start;
+        const out = new Float32Array(len);
+        for (let i = 0; i < len; i++) {
+          let s = channelData[start + i];
+          if (s > 1.0) s = 1.0;
+          else if (s < -1.0) s = -1.0;
+          out[i] = s;
+        }
+        return out;
+      }
+
+      /** Encode AudioBuffer via libmp3lame WASM (True VBR V0 / V1 / V2) */
+      async function encodeWithWasmVbr(encoder, audioBuffer, vbrQuality, onProgress) {
+        const channels = Math.min(audioBuffer.numberOfChannels, 2);
+        const sampleRate = audioBuffer.sampleRate;
+        const totalSamples = audioBuffer.length;
+
+        encoder.configure({
+          channels,
+          sampleRate,
+          vbrQuality, // 0 = V0 (~245 kbps), 1 = V1 (~225 kbps), 2 = V2 (~190 kbps)
+        });
+
+        const leftData = audioBuffer.getChannelData(0);
+        const rightData = channels === 2 ? audioBuffer.getChannelData(1) : null;
+
+        const mp3Chunks = [];
+        let totalMp3Bytes = 0;
+        const chunkSamples = 32768; // ~0.74s per slice for smooth UI responsiveness
+
+        for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+          if (state.abortRequested) throw new Error('ABORTED');
+
+          const end = Math.min(totalSamples, offset + chunkSamples);
+          const pcmPayload =
+            channels === 2
+              ? [copyAndClampFloat32(leftData, offset, end), copyAndClampFloat32(rightData, offset, end)]
+              : [copyAndClampFloat32(leftData, offset, end)];
+
+          const encodedView = encoder.encode(pcmPayload);
+          if (encodedView && encodedView.length > 0) {
+            // CRITICAL: wasm-media-encoders owns the returned view; copy it immediately!
+            const copy = new Uint8Array(encodedView);
+            mp3Chunks.push(copy);
+            totalMp3Bytes += copy.length;
+          }
+
+          onProgress(Math.min(1, end / totalSamples));
+          await yieldToUI();
+        }
+
+        const tailView = encoder.finalize();
+        if (tailView && tailView.length > 0) {
+          const copy = new Uint8Array(tailView);
+          mp3Chunks.push(copy);
+          totalMp3Bytes += copy.length;
+        }
+
+        const merged = new Uint8Array(totalMp3Bytes);
+        let writePos = 0;
+        for (const chunk of mp3Chunks) {
+          merged.set(chunk, writePos);
+          writePos += chunk.length;
+        }
+        return merged;
+      }
+
+      /** Fallback encoder via lamejs (320 kbps high-quality MP3 if WASM fails to load) */
+      async function encodeWithLameJsFallback(audioBuffer, onProgress) {
+        const channels = Math.min(audioBuffer.numberOfChannels, 2);
+        const sampleRate = audioBuffer.sampleRate;
+        const totalSamples = audioBuffer.length;
+
+        const encoder = new window.lamejs.Mp3Encoder(channels, sampleRate, 320);
+        const leftFloat = audioBuffer.getChannelData(0);
+        const rightFloat = channels === 2 ? audioBuffer.getChannelData(1) : null;
+
+        const mp3Chunks = [];
+        let totalMp3Bytes = 0;
+        const blockSize = 1152 * 16;
+
+        const toInt16 = (floatArr, start, end) => {
+          const len = end - start;
+          const out = new Int16Array(len);
+          for (let i = 0; i < len; i++) {
+            const s = Math.max(-1, Math.min(1, floatArr[start + i]));
+            out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+          }
+          return out;
+        };
+
+        for (let offset = 0; offset < totalSamples; offset += blockSize) {
+          if (state.abortRequested) throw new Error('ABORTED');
+          const end = Math.min(totalSamples, offset + blockSize);
+          const left16 = toInt16(leftFloat, offset, end);
+          const buf =
+            channels === 2
+              ? encoder.encodeBuffer(left16, toInt16(rightFloat, offset, end))
+              : encoder.encodeBuffer(left16);
+
+          if (buf.length > 0) {
+            const u8 = new Uint8Array(buf);
+            mp3Chunks.push(u8);
+            totalMp3Bytes += u8.length;
+          }
+
+          onProgress(Math.min(1, end / totalSamples));
+          await yieldToUI();
+        }
+
+        const tail = encoder.flush();
+        if (tail.length > 0) {
+          const u8 = new Uint8Array(tail);
+          mp3Chunks.push(u8);
+          totalMp3Bytes += u8.length;
+        }
+
+        const merged = new Uint8Array(totalMp3Bytes);
+        let pos = 0;
+        for (const chunk of mp3Chunks) {
+          merged.set(chunk, pos);
+          pos += chunk.length;
+        }
+        return merged;
+      }
+
+      /** Construct sanitized MP3 filename inside the ZIP according to user's selected format */
+      function buildMp3OutputFilename(track, index, usedNames) {
+        const format = dom.filenameFormatSelect.value;
+        const trk = padTrack(track.trackNum || index + 1);
+        const artist = sanitizeFilenamePart(track.artist) || 'Unknown Artist';
+        const album = sanitizeFilenamePart(state.syncedAlbum || track.album) || 'Unknown Album';
+        const title = sanitizeFilenamePart(track.title) || `Track ${trk}`;
+
+        let base = '';
+        if (format === 'track_artist_album_song') {
+          base = `${trk}_${artist}_${album}_${title}`;
+        } else if (format === 'track_artist_song') {
+          base = `${trk} - ${artist} - ${title}`;
+        } else {
+          base = `${trk} - ${title}`;
+        }
+
+        // Prevent filename collisions inside the ZIP
+        let finalName = `${base}.mp3`;
+        let suffix = 2;
+        while (usedNames.has(finalName.toLowerCase())) {
+          finalName = `${base} (${suffix++}).mp3`;
+        }
+        usedNames.add(finalName.toLowerCase());
+        return finalName;
+      }
+
+      // --------------------------------------------------------------------------
+      // Master Batch Processing & ZIP Generation Pipeline
+      // --------------------------------------------------------------------------
+
+      async function runBatchPipeline() {
+        if (state.isProcessing || state.tracks.length === 0) return;
+
+        if (!window.JSZip) {
+          showToast('JSZip library failed to load. Please check your internet connection.', 'error');
+          return;
+        }
+
+        stopPreviewAudio();
+        invalidateProcessedArchive();
+
+        state.isProcessing = true;
+        state.abortRequested = false;
+        setInputsLocked(true);
+
+        dom.processBtn.disabled = true;
+        dom.processBtnLabel.textContent = 'Processing...';
+        dom.cancelProcessBtn.classList.remove('hidden');
+        dom.downloadZipBtn.classList.add('hidden');
+        dom.downloadZipBtn.disabled = true;
+
+        const vbrQuality = parseFloat(dom.vbrQualitySelect.value);
+        const vbrLabel = `V${vbrQuality}`;
+        const yearValue = dom.masterYearInput.value.trim();
+        const totalTracks = state.tracks.length;
+        const sourceTotalBytes = state.tracks.reduce((sum, t) => sum + t.size, 0);
+
+        // Mark all tracks queued
+        state.tracks.forEach((t) => {
+          t.status = 'queued';
+          t.progress = 0;
+          t.encodedSize = 0;
+          updateTrackRowProgress(t);
+        });
+
+        let audioCtx = null;
+
+        try {
+          updateOverallPipelineUI(2, 'Initializing LAME VBR WebAssembly encoder...', 'Preparing DSP audio pipeline', 'amber');
+          const backend = await getMp3EncoderBackend();
+
+          const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioCtxClass();
+
+          const zip = new window.JSZip();
+          const usedFilenames = new Set();
+          let totalEncodedBytes = 0;
+
+          // Process each track sequentially in track order to keep memory lean & stable
+          for (let i = 0; i < totalTracks; i++) {
+            if (state.abortRequested) throw new Error('ABORTED');
+
+            const track = state.tracks[i];
+            const trackWeight = 88 / totalTracks; // 0-88% for encoding, 88-100% for ZIP compression
+            const basePct = 2 + i * trackWeight;
+
+            // Step A: Decode lossless WAV/FLAC via Web Audio API
+            track.status = 'decoding';
+            track.progress = 8;
+            updateTrackRowProgress(track);
+            updateOverallPipelineUI(
+              basePct + trackWeight * 0.08,
+              `[${i + 1}/${totalTracks}] Decoding ${track.format}: ${track.title || track.filename}`,
+              'Reading lossless PCM waveform into memory...',
+              'amber'
+            );
+            await yieldToUI();
+
+            const rawBuffer = await track.file.arrayBuffer();
+            let decodedBuffer;
+            try {
+              decodedBuffer = await audioCtx.decodeAudioData(rawBuffer.slice(0));
+            } catch (decodeErr) {
+              throw new Error(`Failed to decode "${track.filename}". Ensure it is a valid WAV or FLAC file.`);
+            }
+
+            // Update accurate duration if header didn't expose it
+            if (!track.duration && decodedBuffer.duration) {
+              track.duration = decodedBuffer.duration;
+              updateTelemetryHeader();
+            }
+
+            // Step B: Resample if hi-res (e.g. 96kHz / 88.2kHz -> 48kHz / 44.1kHz)
+            let readyBuffer = decodedBuffer;
+            if (![32000, 44100, 48000].includes(decodedBuffer.sampleRate)) {
+              track.status = 'resampling';
+              track.progress = 18;
+              updateTrackRowProgress(track);
+              updateOverallPipelineUI(
+                basePct + trackWeight * 0.18,
+                `[${i + 1}/${totalTracks}] Resampling ${decodedBuffer.sampleRate / 1000}kHz master...`,
+                'Downsampling hi-res source to MPEG-1 Layer III sample rate',
+                'amber'
+              );
+              await yieldToUI();
+              readyBuffer = await ensureMp3CompatibleSampleRate(decodedBuffer);
+            }
+
+            // Step C: Encode to High-Quality VBR MP3
+            track.status = 'encoding';
+            track.progress = 20;
+            updateTrackRowProgress(track);
+
+            const onTrackEncodeProgress = (ratio) => {
+              const tPct = 20 + ratio * 72;
+              track.progress = tPct;
+              updateTrackRowProgress(track);
+              updateOverallPipelineUI(
+                basePct + trackWeight * (0.2 + ratio * 0.74),
+                `[${i + 1}/${totalTracks}] Encoding ${backend.type === 'wasm' ? vbrLabel + ' VBR' : '320k'} MP3: ${track.title || track.filename}`,
+                `${readyBuffer.sampleRate / 1000}kHz ${readyBuffer.numberOfChannels === 1 ? 'Mono' : 'Stereo'} • ${Math.round(ratio * 100)}% encoded`,
+                'amber'
+              );
+            };
+
+            const rawMp3Bytes =
+              backend.type === 'wasm'
+                ? await encodeWithWasmVbr(backend.encoder, readyBuffer, vbrQuality, onTrackEncodeProgress)
+                : await encodeWithLameJsFallback(readyBuffer, onTrackEncodeProgress);
+
+            // Step D: Embed ID3v2.3 Metadata Tags (+ optional Cover Art)
+            track.status = 'tagging';
+            track.progress = 96;
+            updateTrackRowProgress(track);
+            await yieldToUI();
+
+            const id3Header = createId3v2Tag({
+              title: track.title.trim() || track.filename.replace(/\.(wav|flac)$/i, ''),
+              artist: track.artist.trim(),
+              album: (state.syncedAlbum || '').trim(),
+              trackNum: track.trackNum || i + 1,
+              totalTracks,
+              year: yearValue,
+              encoderNote:
+                backend.type === 'wasm'
+                  ? `LAME WASM VBR (${vbrLabel})`
+                  : 'LAMEJS 320kbps MP3',
+              coverArt: state.coverArt,
+            });
+
+            const taggedMp3 = new Uint8Array(id3Header.length + rawMp3Bytes.length);
+            taggedMp3.set(id3Header, 0);
+            taggedMp3.set(rawMp3Bytes, id3Header.length);
+
+            const mp3Filename = buildMp3OutputFilename(track, i, usedFilenames);
+            // Store MP3s inside ZIP with STORE (level 0) since MP3 is already compressed -> ultra-fast zipping!
+            zip.file(mp3Filename, taggedMp3, { compression: 'STORE' });
+
+            track.encodedSize = taggedMp3.length;
+            totalEncodedBytes += taggedMp3.length;
+            track.status = 'done';
+            track.progress = 100;
+            updateTrackRowProgress(track);
+          }
+
+          // Step E: Build final ZIP archive Blob
+          if (state.abortRequested) throw new Error('ABORTED');
+
+          updateOverallPipelineUI(92, 'Packaging VBR MP3 tracks into ZIP archive...', 'Finalizing archive directory...', 'amber');
+          await yieldToUI();
+
+          const zipBlob = await zip.generateAsync(
+            { type: 'blob', compression: 'STORE' },
+            (meta) => {
+              const pct = 92 + (meta.percent / 100) * 8;
+              updateOverallPipelineUI(pct, 'Packaging VBR MP3 tracks into ZIP archive...', `${Math.round(meta.percent)}% packed`, 'amber');
+            }
+          );
+
+          const safeAlbumSlug = sanitizeFilenamePart(state.syncedAlbum).replace(/\s+/g, '_');
+          const zipFilename = safeAlbumSlug
+            ? `${safeAlbumSlug}_MP3_${vbrLabel}.zip`
+            : `Mastered_Tracks_MP3_${vbrLabel}.zip`;
+
+          state.zipBlob = zipBlob;
+          state.zipUrl = URL.createObjectURL(zipBlob);
+          state.zipFilename = zipFilename;
+
+          // Step F: RELEASE THE DOWNLOAD BUTTON!
+          const savingsPct =
+            sourceTotalBytes > 0
+              ? Math.max(0, Math.round((1 - zipBlob.size / sourceTotalBytes) * 100))
+              : 0;
+
+          updateOverallPipelineUI(
+            100,
+            `Archive ready — ${totalTracks} tagged VBR MP3 track${totalTracks === 1 ? '' : 's'} compiled`,
+            `${zipFilename} • ${formatBytes(sourceTotalBytes)} lossless → ${formatBytes(zipBlob.size)} ZIP (${savingsPct}% smaller)`,
+            'emerald'
+          );
+          dom.pipelineZipStats.textContent = `READY • ${formatBytes(zipBlob.size)}`;
+
+          dom.downloadZipLabel.textContent = `Download ZIP (${formatBytes(zipBlob.size)})`;
+          dom.downloadZipBtn.classList.remove('hidden');
+          dom.downloadZipBtn.disabled = false;
+
+          showToast(`Processing complete! "${zipFilename}" is ready for download.`, 'success');
+        } catch (err) {
+          if (err && err.message === 'ABORTED') {
+            state.tracks.forEach((t) => {
+              t.status = 'idle';
+              t.progress = 0;
+              updateTrackRowProgress(t);
+            });
+            updateOverallPipelineUI(0, 'Processing aborted by user', 'You can adjust metadata and run again anytime.', 'cyan');
+            showToast('Batch processing aborted.', 'warning');
+          } else {
+            console.error('Batch pipeline error:', err);
+            const activeTrack = state.tracks.find((t) => !['done', 'idle', 'queued'].includes(t.status));
+            if (activeTrack) {
+              activeTrack.status = 'error';
+              updateTrackRowProgress(activeTrack);
+            }
+            updateOverallPipelineUI(0, 'Processing encountered an error', err.message || 'Unexpected audio error', 'rose');
+            showToast(err.message || 'Failed to encode audio tracks.', 'error');
+          }
+        } finally {
+          if (audioCtx && audioCtx.state !== 'closed') {
+            audioCtx.close().catch(() => {});
+          }
+          state.isProcessing = false;
+          state.abortRequested = false;
+          setInputsLocked(false);
+          dom.processBtn.disabled = false;
+          dom.processBtnLabel.textContent = state.zipBlob ? 'Re-Process Archive' : 'Process & Pack VBR MP3s';
+          dom.cancelProcessBtn.classList.add('hidden');
+        }
+      }
+
+      function updateOverallPipelineUI(percent, title, subtext, tone = 'cyan') {
+        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+        dom.pipelinePercentLabel.textContent = `${clamped}%`;
+        dom.pipelineProgressBar.style.width = `${clamped}%`;
+        dom.pipelineStatusText.textContent = title;
+        dom.pipelineSubstatus.textContent = subtext;
+
+        const dotClasses = {
+          cyan: 'w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0',
+          amber: 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0',
+          emerald: 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)] shrink-0',
+          rose: 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0',
+        };
+        dom.pipelineStatusDot.className = dotClasses[tone] || dotClasses.cyan;
+      }
+
+      /** Disable/enable metadata inputs during active encoding so state remains consistent */
+      function setInputsLocked(locked) {
+        const selectors = [
+          '#master-album-input',
+          '#master-year-input',
+          '#vbr-quality-select',
+          '#filename-format-select',
+          '#sort-tracks-btn',
+          '#add-more-btn',
+          '#clear-all-btn',
+          '#cover-art-btn',
+          '#track-list input',
+          '#track-list button[data-action="move-up"]',
+          '#track-list button[data-action="move-down"]',
+          '#track-list button[data-action="remove"]',
+        ];
+        document.querySelectorAll(selectors.join(', ')).forEach((el) => {
+          el.disabled = locked;
+          if (locked) el.classList.add('opacity-60', 'pointer-events-none');
+          else el.classList.remove('opacity-60', 'pointer-events-none');
+        });
+      }
+
+      /** Trigger final ZIP file download */
+      function triggerZipDownload() {
+        if (!state.zipUrl || !state.zipBlob) return;
+        const link = document.createElement('a');
+        link.href = state.zipUrl;
+        link.download = state.zipFilename || 'Mastered_VBR_MP3.zip';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Downloading ${link.download}...`, 'success');
+      }
+
+      // --------------------------------------------------------------------------
+      // Cover Art Handling
+      // --------------------------------------------------------------------------
+
+      async function handleCoverArtFile(file) {
+        if (!file) return;
+        if (!['image/jpeg', 'image/png'].includes(file.type)) {
+          showToast('Cover art must be a JPG or PNG image.', 'warning');
+          return;
+        }
+        try {
+          const buf = await file.arrayBuffer();
+          if (state.coverArt && state.coverArt.url) {
+            URL.revokeObjectURL(state.coverArt.url);
+          }
+          const url = URL.createObjectURL(file);
+          state.coverArt = {
+            bytes: new Uint8Array(buf),
+            mime: file.type,
+            url,
+            name: file.name,
+          };
+          dom.coverArtPreview.src = url;
+          dom.coverArtPreview.classList.remove('hidden');
+          dom.coverArtPlaceholder.classList.add('hidden');
+          dom.coverArtMeta.textContent = formatBytes(file.size);
+          dom.coverArtClearBtn.classList.remove('hidden');
+          invalidateProcessedArchive();
+          showToast('Album cover art attached for ID3v2 embedding.', 'info');
+        } catch {
+          showToast('Could not read cover art file.', 'error');
+        }
+      }
+
+      function clearCoverArt() {
+        if (state.coverArt && state.coverArt.url) {
+          URL.revokeObjectURL(state.coverArt.url);
+        }
+        state.coverArt = null;
+        dom.coverArtPreview.src = '';
+        dom.coverArtPreview.classList.add('hidden');
+        dom.coverArtPlaceholder.classList.remove('hidden');
+        dom.coverArtMeta.textContent = 'Optional JPG/PNG';
+        dom.coverArtClearBtn.classList.add('hidden');
+        dom.coverArtInput.value = '';
+        invalidateProcessedArchive();
+      }
+
+      // --------------------------------------------------------------------------
+      // Event Wiring
+      // --------------------------------------------------------------------------
+
+      // Drag & Drop Events
+      const setDropzoneActive = (active) => {
+        if (active) {
+          dom.dropzone.classList.add('border-cyan-400', 'bg-cyan-500/10', 'shadow-[0_0_35px_rgba(34,211,238,0.2)]');
+          dom.dropzone.classList.remove('border-slate-700/80', 'bg-obsidian-950/60');
+        } else {
+          dom.dropzone.classList.remove('border-cyan-400', 'bg-cyan-500/10', 'shadow-[0_0_35px_rgba(34,211,238,0.2)]');
+          dom.dropzone.classList.add('border-slate-700/80', 'bg-obsidian-950/60');
+        }
+      };
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dom.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDropzoneActive(true);
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dom.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDropzoneActive(false);
+        });
+      });
+
+      dom.dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      dom.dropzone.addEventListener('click', (e) => {
+        if (e.target.closest('#upload-trigger-btn')) return;
+        dom.fileInput.click();
+      });
+
+      dom.dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dom.fileInput.click();
+        }
+      });
+
+      dom.uploadTriggerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dom.fileInput.click();
+      });
+
+      dom.addMoreBtn.addEventListener('click', () => dom.fileInput.click());
+
+      dom.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleFiles(e.target.files);
+          e.target.value = ''; // Allow selecting same file again if needed
+        }
+      });
+
+      // Master Album live sync input
+      dom.masterAlbumInput.addEventListener('input', (e) => {
+        syncAlbumEverywhere(e.target.value, e.target);
+      });
+
+      // Settings changes invalidate previous ZIP so output always matches current settings
+      dom.masterYearInput.addEventListener('input', invalidateProcessedArchive);
+      dom.vbrQualitySelect.addEventListener('change', invalidateProcessedArchive);
+      dom.filenameFormatSelect.addEventListener('change', invalidateProcessedArchive);
+
+      // Cover art controls
+      dom.coverArtBtn.addEventListener('click', () => dom.coverArtInput.click());
+      dom.coverArtInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleCoverArtFile(e.target.files[0]);
+        }
+      });
+      dom.coverArtClearBtn.addEventListener('click', clearCoverArt);
+
+      // Auto-Sort tracks button
+      dom.sortTracksBtn.addEventListener('click', () => {
+        if (state.isProcessing || state.tracks.length < 2) return;
+        sortTracksInternal();
+        invalidateProcessedArchive();
+        renderWorkspace();
+        showToast('Tracks re-sorted by track number & filename.', 'info');
+      });
+
+      // Clear All tracks with custom modal confirmation
+      dom.clearAllBtn.addEventListener('click', async () => {
+        if (state.isProcessing || state.tracks.length === 0) return;
+        const confirmed = await showConfirm(
+          'Clear Loaded Tracks?',
+          `This will remove all ${state.tracks.length} loaded audio tracks and reset the current batch.`
+        );
+        if (!confirmed) return;
+
+        state.tracks.forEach((t) => {
+          if (t.previewUrl) URL.revokeObjectURL(t.previewUrl);
+        });
+        state.tracks = [];
+        state.syncedAlbum = '';
+        dom.masterAlbumInput.value = '';
+        dom.masterYearInput.value = '';
+        invalidateProcessedArchive();
+        renderWorkspace();
+        showToast('Workspace cleared.', 'info');
+      });
+
+      // Pipeline actions
+      dom.processBtn.addEventListener('click', runBatchPipeline);
+      dom.cancelProcessBtn.addEventListener('click', () => {
+        state.abortRequested = true;
+        dom.cancelProcessBtn.disabled = true;
+        setTimeout(() => {
+          dom.cancelProcessBtn.disabled = false;
+        }, 600);
+      });
+      dom.downloadZipBtn.addEventListener('click', triggerZipDownload);
+
+      // Prevent accidental file drops outside the dropzone from navigating away
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => e.preventDefault());
+
+      // Pre-warm WASM encoder indicator on load
+      window.addEventListener('load', () => {
+        if (!window.WasmMediaEncoder && window.lamejs) {
+          dom.encoderStatusLabel.textContent = 'LAMEJS FALLBACK';
+          dom.encoderLed.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
