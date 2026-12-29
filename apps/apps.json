@@ -53,6 +53,11 @@
       "dir": "vga/"
     },
     {
+      "name": "2999 Beats MPC",
+      "path": "mpc/index.html",
+      "dir": "mpc/"
+    },
+    {
       "name": "Apophysis Online",
       "path": "apop/index.html",
       "dir": "apop/"
