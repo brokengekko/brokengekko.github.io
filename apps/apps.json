@@ -73,6 +73,11 @@
       "dir": "tops/"
     },
     {
+      "name": "Vox Prox",
+      "path": "vox/index.html",
+      "dir": "vox/"
+    },
+    {
       "name": "Uber Catan",
       "path": "catan/index.html",
       "dir": "catan/"
