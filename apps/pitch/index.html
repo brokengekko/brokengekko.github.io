@@ -1,0 +1,2451 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEMPO WARP // 2999 — Neural BPM &amp; Time-Stretch Engine</title>
+  <!-- Google Fonts: Orbitron, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#06080f',
+            obsidian: '#0b0f1a',
+            rack: '#101624',
+            rackBorder: '#1d2942',
+            cyanNeon: '#00f0ff',
+            magentaNeon: '#ff007f',
+            violetNeon: '#a855f7',
+            emeraldNeon: '#00ff9d',
+            amberWarn: '#ffb800',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-void: #06080f;
+      --bg-obsidian: #0b0f1a;
+      --bg-rack: #101624;
+      --border-rack: #1d2942;
+      --cyan: #00f0ff;
+      --magenta: #ff007f;
+      --violet: #a855f7;
+      --emerald: #00ff9d;
+      --amber: #ffb800;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-void);
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 14% 0%, rgba(0, 240, 255, 0.09), transparent 42%),
+        radial-gradient(circle at 86% 0%, rgba(255, 0, 127, 0.08), transparent 42%);
+      background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Rack Panel */
+    .rack-panel {
+      background: linear-gradient(180deg, rgba(16, 22, 36, 0.93) 0%, rgba(11, 15, 26, 0.97) 100%);
+      border: 1px solid #1d2942;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .rack-panel:hover {
+      border-color: rgba(0, 240, 255, 0.34);
+    }
+
+    /* Keycap Pill */
+    .kbd-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 0.08rem 0.36rem;
+      border-radius: 0.25rem;
+      background: rgba(6, 8, 15, 0.88);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      color: #94a3b8;
+      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+      letter-spacing: 0.02em;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #0b1120;
+      height: 5px;
+      border-radius: 999px;
+      border: 1px solid #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #00f0ff;
+      border: 2px solid #06080f;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.85);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].cyber-slider.magenta::-webkit-slider-thumb {
+      background: #ff007f;
+      box-shadow: 0 0 10px rgba(255, 0, 127, 0.85);
+    }
+    input[type="range"].cyber-slider.violet::-webkit-slider-thumb {
+      background: #a855f7;
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+    }
+    input[type="range"].cyber-slider.emerald::-webkit-slider-thumb {
+      background: #00ff9d;
+      box-shadow: 0 0 10px rgba(0, 255, 157, 0.85);
+    }
+    input[type="range"].cyber-slider.amber::-webkit-slider-thumb {
+      background: #ffb800;
+      box-shadow: 0 0 10px rgba(255, 184, 0, 0.85);
+    }
+
+    /* Toggle Switch */
+    .cyber-toggle {
+      position: relative;
+      width: 36px;
+      height: 18px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .cyber-toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .cyber-toggle-track {
+      position: absolute;
+      inset: 0;
+      background: #0b1120;
+      border: 1px solid #263554;
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .cyber-toggle-track:before {
+      content: "";
+      position: absolute;
+      height: 12px;
+      width: 12px;
+      left: 2px;
+      top: 2px;
+      background: #64748b;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .cyber-toggle input:checked + .cyber-toggle-track {
+      background: rgba(0, 240, 255, 0.18);
+      border-color: #00f0ff;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+    }
+    .cyber-toggle input:checked + .cyber-toggle-track:before {
+      transform: translateX(18px);
+      background: #00f0ff;
+      box-shadow: 0 0 8px #00f0ff;
+    }
+
+    /* Method Selector Cards */
+    .method-card {
+      background: linear-gradient(155deg, #0d1322 0%, #070b14 100%);
+      border: 1.5px solid #1d2942;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .method-card:hover {
+      border-color: rgba(0, 240, 255, 0.45);
+    }
+    .method-card.active {
+      border-color: var(--method-color, #00f0ff);
+      background: linear-gradient(155deg, color-mix(in srgb, var(--method-color, #00f0ff) 16%, #0d1322) 0%, #090e1a 100%);
+      box-shadow: 0 0 20px color-mix(in srgb, var(--method-color, #00f0ff) 28%, transparent);
+    }
+
+    /* Primary Warp Action Button */
+    .btn-warp {
+      background: linear-gradient(135deg, #00f0ff 0%, #0088ff 48%, #ff007f 100%);
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      transition: all 0.2s ease;
+    }
+    .btn-warp:hover:not(:disabled) {
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.72), 0 0 18px rgba(255, 0, 127, 0.48);
+      transform: translateY(-1px);
+    }
+    .btn-warp:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Dynamically Lit Revert Button */
+    .btn-revert {
+      transition: all 0.24s ease;
+    }
+    .btn-revert:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+      border-color: #1d2942;
+      background: rgba(11, 15, 26, 0.7);
+      color: #64748b;
+      box-shadow: none;
+    }
+    .btn-revert:not(:disabled) {
+      border-color: #ffb800;
+      background: linear-gradient(135deg, rgba(255, 184, 0, 0.18) 0%, rgba(255, 0, 127, 0.22) 100%);
+      color: #fef08a;
+      box-shadow: 0 0 18px rgba(255, 184, 0, 0.35), inset 0 0 10px rgba(255, 0, 127, 0.18);
+    }
+    .btn-revert:not(:disabled):hover {
+      box-shadow: 0 0 26px rgba(255, 184, 0, 0.6), 0 0 14px rgba(255, 0, 127, 0.45);
+      transform: translateY(-1px);
+    }
+
+    /* Global Drag Overlay */
+    #globalDropOverlay {
+      backdrop-filter: blur(6px);
+      background: rgba(6, 8, 15, 0.84);
+    }
+
+    /* Floating Hover-Tip */
+    #cyberTooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      max-width: 290px;
+      background: rgba(7, 10, 18, 0.96);
+      border: 1px solid rgba(0, 240, 255, 0.55);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 16px rgba(0, 240, 255, 0.18);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #06080f; }
+    ::-webkit-scrollbar-thumb { background: #1d2942; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-200 selection:bg-cyanNeon/30 selection:text-cyanNeon">
+
+  <!-- Hidden Audio File Input -->
+  <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" class="hidden" />
+
+  <!-- Global Drag-and-Drop Overlay -->
+  <div id="globalDropOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-6 pointer-events-none">
+    <div class="w-full max-w-xl rounded-2xl border-2 border-dashed border-cyanNeon bg-obsidian/92 p-10 text-center shadow-[0_0_55px_rgba(0,240,255,0.3)]">
+      <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyanNeon/10 border border-cyanNeon/40 text-cyanNeon">
+        <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+        </svg>
+      </div>
+      <h2 class="font-orbitron text-2xl font-bold text-cyanNeon tracking-wider">DROP AUDIO FOR BPM WARP</h2>
+      <p class="mt-2 text-sm text-slate-300 font-mono">WAV • MP3 • OGG • M4A • FLAC • WEBM</p>
+    </div>
+  </div>
+
+  <!-- TOP COMMAND HEADER -->
+  <header class="sticky top-0 z-30 border-b border-rackBorder bg-obsidian/92 backdrop-blur-md">
+    <div class="max-w-[1580px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyanNeon/20 to-magentaNeon/25 border border-cyanNeon/50 shadow-[0_0_16px_rgba(0,240,255,0.25)]">
+          <svg class="w-6 h-6 text-cyanNeon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+          <span id="beatLed" class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-slate-600 transition-colors"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-orbitron text-base sm:text-lg font-extrabold tracking-wider text-white">
+              TEMPO WARP <span class="text-cyanNeon">//</span> <span class="text-magentaNeon">2999</span>
+            </h1>
+            <span class="hidden md:inline-block rounded-md bg-cyanNeon/10 border border-cyanNeon/30 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyanNeon tracking-widest">
+              TIME &amp; PITCH DSP
+            </span>
+          </div>
+          <p class="font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">BPM Analyzer • Varispeed • Pitch-Locked Stretch</p>
+        </div>
+      </div>
+
+      <!-- Active File Pill -->
+      <div class="hidden xl:flex items-center gap-2.5 rounded-xl bg-void/80 border border-rackBorder px-3.5 py-1.5">
+        <span id="statusDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+        <span id="headerFileName" class="font-mono text-xs text-slate-300 max-w-[230px] truncate">NO AUDIO LOADED</span>
+        <span id="headerFileMeta" class="font-mono text-[11px] text-slate-500 border-l border-rackBorder pl-2.5">-- kHz • -- s</span>
+      </div>
+
+      <!-- Primary Header Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnLoadDemo" data-tip="Synthesize a punchy 112 BPM 4-bar groove (kick, snare, hats, bass & synth chord) so you can immediately test BPM detection and all 4 warp engines." data-hotkey="D" class="flex items-center gap-1.5 rounded-lg bg-violetNeon/15 hover:bg-violetNeon/25 border border-violetNeon/40 px-3 py-2 text-xs font-semibold text-violet-200 transition">
+          <span>Demo 112 BPM</span>
+          <span class="kbd-pill">D</span>
+        </button>
+
+        <button id="btnUploadTop" data-tip="Load a WAV, MP3, OGG, M4A, or FLAC audio file for BPM detection and time warping." data-hotkey="Ctrl+O" class="flex items-center gap-2 rounded-lg bg-rack hover:bg-slate-800 border border-rackBorder hover:border-cyanNeon/50 px-3 py-2 text-xs font-semibold text-slate-100 transition">
+          <svg class="w-3.5 h-3.5 text-cyanNeon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span>Open</span>
+          <span class="kbd-pill">Ctrl+O</span>
+        </button>
+
+        <button id="btnWarp" disabled data-tip="Render the warped audio at your Target BPM using the selected processing engine." data-hotkey="W" class="btn-warp flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-orbitron font-bold tracking-wider text-void">
+          <svg id="warpSpinner" class="hidden w-4 h-4 animate-spin text-void" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <svg id="warpIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+          </svg>
+          <span id="btnWarpText">WARP AUDIO</span>
+          <span class="rounded bg-void/30 px-1.5 py-0.5 font-mono text-[10px] text-void font-bold">W</span>
+        </button>
+
+        <button id="btnRevert" disabled data-tip="Discard the warped buffer and restore the original unprocessed audio. Lights up once Warp Audio has been run." data-hotkey="R" class="btn-revert flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-orbitron font-bold tracking-wider">
+          <span id="revertLed" class="h-2 w-2 rounded-full bg-slate-600 transition"></span>
+          <span>REVERT</span>
+          <span class="kbd-pill">R</span>
+        </button>
+
+        <button id="btnSaveTop" disabled data-tip="Save the audio at the new BPM as a 16-bit or 24-bit studio WAV file." data-hotkey="Ctrl+S" class="flex items-center gap-2 rounded-lg bg-magentaNeon/15 hover:bg-magentaNeon/25 disabled:opacity-40 disabled:cursor-not-allowed border border-magentaNeon/50 px-3 py-2 text-xs font-semibold text-pink-100 transition">
+          <svg class="w-3.5 h-3.5 text-magentaNeon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span>Save WAV</span>
+          <span class="kbd-pill">Ctrl+S</span>
+        </button>
+
+        <button id="btnShortcuts" data-tip="Open the quick-keys reference modal." data-hotkey="?" class="flex items-center justify-center rounded-lg bg-void hover:bg-slate-800 border border-rackBorder hover:border-cyanNeon/50 w-8 h-8 font-mono text-xs font-bold text-cyanNeon transition">
+          ?
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSTATION -->
+  <main class="flex-1 max-w-[1580px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- UPPER DECK: INTERACTIVE BEAT-GRID WAVEFORM + TRANSPORT -->
+    <section class="rack-panel rounded-2xl p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="h-2.5 w-2.5 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]"></span>
+          <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">WAVEFORM &amp; BEAT GRID</h2>
+
+          <label data-tip="Show vertical beat & bar grid lines over the waveform to visually verify BPM lock." class="flex items-center gap-1.5 rounded-lg bg-void border border-rackBorder px-2.5 py-1 font-mono text-[11px] text-slate-300 cursor-pointer select-none">
+            <input id="chkBeatGrid" type="checkbox" checked class="accent-cyanNeon" />
+            <span>Beat Grid</span>
+          </label>
+
+          <button id="btnMetronome" disabled data-tip="Audition a crisp studio metronome click synced to the active BPM & Downbeat Offset to verify timing accuracy." data-hotkey="K" class="flex items-center gap-1.5 rounded-lg bg-void hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-2.5 py-1 font-mono text-[11px] text-slate-300 transition">
+            <span id="metroDot" class="h-2 w-2 rounded-full bg-slate-500"></span>
+            <span>CLICK TRACK</span>
+            <span class="kbd-pill">K</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+          <div class="flex items-center gap-1.5 rounded-lg bg-void px-2.5 py-1 border border-rackBorder">
+            <span class="text-slate-500">POS</span>
+            <span id="timeCurrent" class="text-cyanNeon font-semibold">00:00.00</span>
+            <span class="text-slate-600">/</span>
+            <span id="timeTotal" class="text-slate-300">00:00.00</span>
+          </div>
+          <div id="barReadout" class="hidden sm:flex items-center gap-1.5 rounded-lg bg-void px-2.5 py-1 border border-rackBorder text-slate-300">
+            <span class="text-slate-500">BARS</span>
+            <span id="barsCount" class="text-emeraldNeon font-semibold">--</span>
+          </div>
+          <div id="selReadout" class="hidden items-center gap-1.5 rounded-lg bg-violetNeon/10 px-2.5 py-1 border border-violetNeon/40 text-violet-200">
+            <span>LOOP</span>
+            <span id="selText">0.00s – 0.00s</span>
+            <button id="btnClearSel" class="ml-1 text-slate-400 hover:text-white" title="Clear Selection">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Waveform + Compact Stereo VU Meter -->
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_68px] gap-3">
+        <div id="waveWrap" class="relative h-[205px] sm:h-[235px] w-full rounded-xl bg-void border border-rackBorder overflow-hidden select-none">
+          <canvas id="waveCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+          <!-- Progress Overlay during DSP Warp -->
+          <div id="warpProgressOverlay" class="hidden absolute inset-0 z-20 flex-col items-center justify-center bg-void/85 backdrop-blur-sm p-4">
+            <div class="font-orbitron text-xs font-bold tracking-widest text-cyanNeon mb-2" id="warpProgressLabel">WARPING AUDIO...</div>
+            <div class="w-full max-w-sm h-2.5 rounded-full bg-rack border border-rackBorder overflow-hidden">
+              <div id="warpProgressBar" class="h-full bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon transition-all duration-100" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Empty State Dropzone -->
+          <div id="emptyDropZone" class="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center bg-void/92">
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-cyanNeon/10 border border-cyanNeon/30 text-cyanNeon mb-3 shadow-[0_0_24px_rgba(0,240,255,0.18)]">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+              </svg>
+            </div>
+            <h3 class="font-orbitron text-sm sm:text-base font-bold text-white tracking-wider">DROP AUDIO LOOP OR TRACK HERE</h3>
+            <p class="mt-1 text-xs text-slate-400 max-w-md">
+              Drag &amp; drop WAV, MP3, OGG, M4A, or FLAC — or press <span class="kbd-pill">Ctrl+O</span>. Auto-detects BPM &amp; aligns beat grid instantly.
+            </p>
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button id="btnUploadHero" class="rounded-lg bg-cyanNeon/15 hover:bg-cyanNeon/25 border border-cyanNeon/60 px-4 py-2 text-xs font-semibold text-cyanNeon transition">
+                Select Audio File
+              </button>
+              <button id="btnDemoHero" class="rounded-lg bg-violetNeon/15 hover:bg-violetNeon/25 border border-violetNeon/50 px-4 py-2 text-xs font-semibold text-violet-200 transition">
+                Load 112 BPM Demo Groove
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stereo Peak VU Meter -->
+        <div class="hidden lg:flex flex-col items-center justify-between rounded-xl bg-void border border-rackBorder p-2" data-tip="Real-time stereo master output peak meter.">
+          <span class="font-mono text-[9px] text-slate-400">OUT VU</span>
+          <div class="flex items-center gap-1.5 my-1">
+            <canvas id="vuL" width="14" height="160" class="rounded bg-obsidian border border-slate-800"></canvas>
+            <canvas id="vuR" width="14" height="160" class="rounded bg-obsidian border border-slate-800"></canvas>
+          </div>
+          <span id="vuPeakTxt" class="font-mono text-[9px] text-emeraldNeon">-∞</span>
+        </div>
+      </div>
+
+      <!-- Transport & Seamless A/B Audition Bar -->
+      <div class="mt-3 pt-3 border-t border-rackBorder/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnRewind" disabled data-tip="Jump playhead back to start (or start of loop selection)." data-hotkey="←" class="flex items-center gap-1.5 rounded-lg bg-void hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-200 transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            <span class="kbd-pill">←</span>
+          </button>
+
+          <button id="btnPlay" disabled data-tip="Play or pause the active audio buffer (Original or Warped)." data-hotkey="Space" class="flex items-center gap-2 rounded-lg bg-cyanNeon/15 hover:bg-cyanNeon/25 disabled:opacity-40 border border-cyanNeon/60 px-4 py-2 text-xs font-orbitron font-bold text-cyanNeon transition min-w-[118px] justify-center">
+            <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="hidden w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="playBtnLabel">PLAY</span>
+            <span class="kbd-pill">Space</span>
+          </button>
+
+          <button id="btnLoop" disabled data-tip="Loop the full track or highlighted region seamlessly." data-hotkey="L" class="flex items-center gap-1.5 rounded-lg bg-void hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-300 transition">
+            <span>LOOP</span>
+            <span class="kbd-pill">L</span>
+          </button>
+
+          <!-- Instant A/B Compare -->
+          <div class="flex items-center rounded-lg bg-void p-1 border border-rackBorder ml-1" data-tip="Instantly toggle audition between ORIGINAL audio and WARPED audio while maintaining musical position." data-hotkey="B">
+            <button id="btnModeOrig" disabled class="rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-amberWarn bg-amberWarn/15 border border-amberWarn/40 transition">
+              ORIG
+            </button>
+            <button id="btnModeWarp" disabled class="rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-slate-500 transition">
+              WARPED
+            </button>
+            <span class="kbd-pill mx-1.5">B</span>
+          </div>
+
+          <button id="btnTrimToLoop" disabled data-tip="Crop the original audio cleanly to your highlighted waveform selection (great for isolating a 4-bar loop before warping)." class="rounded-lg bg-void hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-300 transition">
+            Trim Selection
+          </button>
+        </div>
+
+        <!-- Live Stretch Telemetry Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+          <div class="rounded-lg bg-void border border-rackBorder px-2.5 py-1" data-tip="Speed multiplier (Target BPM ÷ Source BPM). >100% speeds up (squish); <100% slows down (stretch).">
+            <div class="text-[9px] text-slate-500">SPEED RATIO</div>
+            <div id="telSpeed" class="text-cyanNeon font-semibold">100.0%</div>
+          </div>
+          <div class="rounded-lg bg-void border border-rackBorder px-2.5 py-1" data-tip="Effective pitch shift resulting from the chosen algorithm and pitch knob.">
+            <div class="text-[9px] text-slate-500">PITCH DELTA</div>
+            <div id="telPitchDelta" class="text-magentaNeon font-semibold">0.00 st</div>
+          </div>
+          <div class="rounded-lg bg-void border border-rackBorder px-2.5 py-1" data-tip="Projected output duration after warping to the Target BPM.">
+            <div class="text-[9px] text-slate-500">NEW LENGTH</div>
+            <div id="telNewLen" class="text-emeraldNeon font-semibold">--:--.--</div>
+          </div>
+          <div class="rounded-lg bg-void border border-rackBorder px-2.5 py-1" data-tip="Currently auditioned buffer state.">
+            <div class="text-[9px] text-slate-500">MONITOR</div>
+            <div id="telMonitor" class="text-amberWarn font-bold">ORIG</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MIDDLE DECK: BPM ANALYZER (LEFT) + TARGET BPM & CREATIVE TOOLS (RIGHT) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- LEFT (6 cols): SOURCE / DETECTED BPM DECK -->
+      <div class="lg:col-span-6 rack-panel rounded-2xl p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rackBorder pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]"></span>
+            <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">SOURCE BPM // ANALYZER</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="bpmConfidenceBadge" data-tip="Confidence score from the onset-flux autocorrelation BPM analyzer." class="rounded-md bg-void border border-rackBorder px-2 py-0.5 font-mono text-[10px] text-slate-400">
+              STANDBY
+            </span>
+            <button id="btnReanalyze" disabled data-tip="Re-run the automatic BPM and downbeat detector on the loaded audio." class="rounded-md bg-void hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-2 py-0.5 font-mono text-[10px] text-cyanNeon transition">
+              RE-SCAN
+            </button>
+          </div>
+        </div>
+
+        <!-- Big Source BPM Display + Manual Edit -->
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center">
+          <div class="rounded-xl bg-void border border-cyanNeon/40 p-3 flex items-center justify-between gap-3" data-tip="Detected default BPM of your uploaded audio. Type any exact number (including decimals like 124.5) to override manually.">
+            <div>
+              <div class="font-mono text-[10px] text-slate-400 tracking-wider">ORIGINAL / DEFAULT BPM</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <input
+                  id="sourceBpmInput"
+                  type="number"
+                  min="30"
+                  max="300"
+                  step="0.1"
+                  value="120.0"
+                  class="w-32 bg-transparent font-orbitron text-3xl font-extrabold text-cyanNeon outline-none border-b border-transparent focus:border-cyanNeon"
+                />
+                <span class="font-mono text-xs text-slate-500">BPM</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div class="flex gap-1">
+                <button id="btnSrcHalf" data-tip="Halve the Source BPM (useful if the detector locked onto double-time)." class="rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 font-mono text-[10px] text-slate-200 hover:text-cyanNeon transition">÷2</button>
+                <button id="btnSrcDouble" data-tip="Double the Source BPM (useful if the detector locked onto half-time)." class="rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 font-mono text-[10px] text-slate-200 hover:text-cyanNeon transition">×2</button>
+              </div>
+              <button id="btnTapSource" data-tip="Tap along with your audio to manually set Source BPM by ear." data-hotkey="T" class="rounded bg-cyanNeon/15 hover:bg-cyanNeon/25 border border-cyanNeon/50 px-2.5 py-1 font-mono text-[10px] font-bold text-cyanNeon transition">
+                TAP [T]
+              </button>
+            </div>
+          </div>
+
+          <!-- Detected Alternate Candidates -->
+          <div class="rounded-xl bg-void/70 border border-rackBorder p-3 space-y-1.5 min-w-[168px]">
+            <div class="font-mono text-[10px] text-slate-400">TOP CANDIDATES</div>
+            <div id="bpmCandidates" class="flex flex-wrap sm:flex-col gap-1 font-mono text-[11px]">
+              <span class="text-slate-600 text-[10px]">Load audio to scan...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Downbeat Offset Nudge (Align Grid to Beat 1) -->
+        <div class="rounded-xl bg-void/75 border border-rackBorder p-3 space-y-1.5" data-tip="Nudge where Beat 1 begins (in milliseconds). Align the bright white bar line on the waveform with the very first kick or downbeat.">
+          <div class="flex items-center justify-between font-mono text-[11px]">
+            <span class="text-slate-400">DOWNBEAT PHASE OFFSET (BEAT 1)</span>
+            <div class="flex items-center gap-2">
+              <span id="valDownbeat" class="text-cyanNeon font-semibold">0 ms</span>
+              <button id="btnDownbeatFromPlayhead" disabled data-tip="Set Beat 1 to the current waveform playhead position." class="rounded bg-rack hover:bg-slate-800 disabled:opacity-40 border border-rackBorder px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-cyanNeon transition">
+                SET TO PLAYHEAD
+              </button>
+            </div>
+          </div>
+          <input id="rngDownbeat" type="range" min="0" max="1000" step="1" value="0" class="w-full cyber-slider" />
+        </div>
+      </div>
+
+      <!-- RIGHT (6 cols): TARGET BPM & PITCH / CREATIVE SHAPING -->
+      <div class="lg:col-span-6 rack-panel rounded-2xl p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rackBorder pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full bg-magentaNeon shadow-[0_0_8px_#ff007f]"></span>
+            <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">TARGET BPM &amp; PITCH ENGINE</h2>
+          </div>
+          <button id="btnMatchSource" data-tip="Reset Target BPM back to match Source BPM (100% speed)." class="rounded-md bg-void hover:bg-slate-800 border border-rackBorder px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:text-magentaNeon transition">
+            MATCH SOURCE
+          </button>
+        </div>
+
+        <!-- Big Target BPM Input + Slider -->
+        <div class="rounded-xl bg-void border border-magentaNeon/45 p-3 space-y-2.5" data-tip="Enter or slide to the desired output BPM. Supports anything from half-speed 40 BPM slow-downs to 240 BPM speed-ups.">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-mono text-[10px] text-slate-400 tracking-wider">TARGET OUTPUT BPM</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <input
+                  id="targetBpmInput"
+                  type="number"
+                  min="30"
+                  max="300"
+                  step="0.1"
+                  value="128.0"
+                  class="w-32 bg-transparent font-orbitron text-3xl font-extrabold text-magentaNeon outline-none border-b border-transparent focus:border-magentaNeon"
+                />
+                <span class="font-mono text-xs text-slate-500">BPM</span>
+              </div>
+            </div>
+
+            <!-- Quick Musical Tempo Nudges & Common DJ/Genre Targets -->
+            <div class="flex flex-wrap gap-1 font-mono text-[10px]">
+              <button class="tgt-nudge rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 text-slate-300 hover:text-magentaNeon transition" data-delta="-5">-5</button>
+              <button class="tgt-nudge rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 text-slate-300 hover:text-magentaNeon transition" data-delta="-1">-1</button>
+              <button class="tgt-nudge rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 text-slate-300 hover:text-magentaNeon transition" data-delta="1">+1</button>
+              <button class="tgt-nudge rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 text-slate-300 hover:text-magentaNeon transition" data-delta="5">+5</button>
+            </div>
+          </div>
+
+          <input id="targetBpmSlider" type="range" min="40" max="220" step="0.5" value="128" class="w-full cyber-slider magenta" />
+
+          <!-- Instant Genre BPM Snap Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[10px]">
+            <span class="text-slate-500">SNAP:</span>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="85">85 Lo-Fi</button>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="92">92 Boom Bap</button>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="124">124 House</button>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="138">138 Trance</button>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="142">142 Trap</button>
+            <button class="bpm-snap rounded bg-rack hover:bg-magentaNeon/20 border border-rackBorder hover:border-magentaNeon/50 px-2 py-0.5 text-slate-300 hover:text-pink-200 transition" data-bpm="174">174 DnB</button>
+          </div>
+        </div>
+
+        <!-- Independent Pitch Shift + Post-Warp Polish Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Independent Pitch Shift (Active in Pitch-Locked Modes) -->
+          <div id="pitchShiftBox" class="rounded-xl bg-void/75 border border-rackBorder p-2.5 space-y-1.5" data-tip="Transpose musical pitch independently of BPM (-12 to +12 semitones). Active in Pitch-Locked modes; double-click to reset to 0.">
+            <div class="flex justify-between font-mono text-[10px]">
+              <span class="text-slate-400">EXTRA PITCH SHIFT</span>
+              <span id="valPitchShift" class="text-violetNeon font-bold">0 st</span>
+            </div>
+            <input id="rngPitchShift" type="range" min="-12" max="12" step="0.5" value="0" class="w-full cyber-slider violet" />
+            <div id="pitchLockNote" class="font-mono text-[9px] text-slate-500">Active in Pitch-Locked modes</div>
+          </div>
+
+          <!-- Output Polish Toggles -->
+          <div class="rounded-xl bg-void/75 border border-rackBorder p-2.5 flex flex-col justify-between gap-2 text-xs">
+            <label data-tip="Peak-normalize warped output to -0.5 dB to keep loudness consistent without digital clipping." class="flex items-center justify-between cursor-pointer">
+              <span class="font-mono text-[11px] text-slate-300">Auto-Normalize (-0.5 dB)</span>
+              <span class="cyber-toggle"><input id="chkNormalize" type="checkbox" checked /><span class="cyber-toggle-track"></span></span>
+            </label>
+            <label data-tip="Apply 5ms micro fade-in/fade-out on edges to prevent click/pop artifacts when looping." class="flex items-center justify-between cursor-pointer">
+              <span class="font-mono text-[11px] text-slate-300">De-Click Loop Edges</span>
+              <span class="cyber-toggle"><input id="chkDeclick" type="checkbox" checked /><span class="cyber-toggle-track"></span></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER DECK: 4 TIME-WARPING PROCESSING METHODS -->
+    <section class="rack-panel rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rackBorder pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-emeraldNeon shadow-[0_0_8px_#00ff9d]"></span>
+          <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">PROCESSING METHOD // WARP ALGORITHM</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 font-mono text-[10px] text-slate-400">
+          <div id="grainSizeWrap" class="flex items-center gap-2" data-tip="Window / grain length used by WSOLA or Phase Vocoder. Shorter = sharper drums; Longer = smoother vocals & pads.">
+            <span>WINDOW:</span>
+            <select id="selWindowSize" class="rounded bg-void border border-rackBorder px-2 py-0.5 text-cyanNeon outline-none">
+              <option value="small">Crisp / Percussive (Short)</option>
+              <option value="medium" selected>Balanced Studio (Medium)</option>
+              <option value="large">Smooth / Ambient (Long)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Selectable Algorithm Cards -->
+      <div id="methodCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <!-- Method 1: Varispeed Tape / Vinyl -->
+        <button type="button" class="method-card rounded-xl p-3.5 text-left" data-method="varispeed" style="--method-color:#ffb800" data-tip="Classic analog tape / vinyl turntable speed change. Pure cubic resampling — zero artifacts, pitch rises when sped up and drops when slowed down.">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-orbitron text-xs font-bold text-amberWarn">01 // TAPE VARISPEED</span>
+            <span class="rounded bg-amberWarn/15 border border-amberWarn/40 px-1.5 py-0.5 font-mono text-[9px] text-amber-200">STRETCH / SQUISH</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Pure cubic-interpolated speed change. Pitch moves naturally with tempo like vinyl or analog tape—zero phase artifacts.
+          </p>
+        </button>
+
+        <!-- Method 2: WSOLA Granular Pitch-Lock -->
+        <button type="button" class="method-card active rounded-xl p-3.5 text-left" data-method="wsola" style="--method-color:#00f0ff" data-tip="Waveform Similarity Overlap-Add (WSOLA). Preserves original pitch while finding optimal cross-correlated splice points—best all-around for beats, voice, and grooves.">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-orbitron text-xs font-bold text-cyanNeon">02 // WSOLA PITCH-LOCK</span>
+            <span class="rounded bg-cyanNeon/15 border border-cyanNeon/40 px-1.5 py-0.5 font-mono text-[9px] text-cyanNeon">RETAIN PITCH</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Cross-correlated time-domain overlap-add. Retains exact pitch with punchy transients—ideal for drums, vocals &amp; full mixes.
+          </p>
+        </button>
+
+        <!-- Method 3: Phase-Locked STFT Vocoder -->
+        <button type="button" class="method-card rounded-xl p-3.5 text-left" data-method="vocoder" style="--method-color:#a855f7" data-tip="2048-point STFT Phase Vocoder with Laroche-Dolson peak phase locking. Retains pitch with silky smooth harmonic sustain—ideal for synths, chords, pads, and extreme stretches.">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-orbitron text-xs font-bold text-violetNeon">03 // PHASE VOCODER</span>
+            <span class="rounded bg-violetNeon/15 border border-violetNeon/40 px-1.5 py-0.5 font-mono text-[9px] text-violet-200">RETAIN PITCH</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Spectral FFT with identity peak phase-locking. Retains pitch smoothly across sustained melodies, pads, and extreme slow-downs.
+          </p>
+        </button>
+
+        <!-- Method 4: Transient Beat-Slice Warp -->
+        <button type="button" class="method-card rounded-xl p-3.5 text-left" data-method="slice" style="--method-color:#00ff9d" data-tip="Rex / Ableton Beats-style transient slicer. Chops audio on every beat/8th grid division and re-places each hit onto the Target BPM grid with razor-sharp attacks and original pitch.">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-orbitron text-xs font-bold text-emeraldNeon">04 // BEAT-SLICE CHOP</span>
+            <span class="rounded bg-emeraldNeon/15 border border-emeraldNeon/40 px-1.5 py-0.5 font-mono text-[9px] text-emerald-200">DRUM LOCK</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Slices audio on every 8th-note grid beat and repositions hits onto the Target BPM grid—100% original pitch &amp; razor-sharp drum hits.
+          </p>
+        </button>
+      </div>
+    </section>
+
+    <!-- COMPACT STATUS CONSOLE -->
+    <section class="rack-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 font-mono text-[11px]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-cyanNeon font-bold shrink-0">WARP LOG &gt;</span>
+        <span id="statusLog" class="text-slate-300 truncate">TEMPO WARP // 2999 initialized. Drop an audio file, press Ctrl+O, or load the 112 BPM Demo Groove.</span>
+      </div>
+      <span class="hidden sm:inline text-[10px] text-slate-500 shrink-0">CLIENT-SIDE 32-BIT FLOAT DSP</span>
+    </section>
+  </main>
+
+  <!-- SAVE WAV MODAL DIALOG (Ctrl+S / Cmd+S) -->
+  <div id="saveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-void/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-obsidian border border-cyanNeon/50 shadow-[0_0_45px_rgba(0,240,255,0.22)] p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-rackBorder pb-3">
+        <div>
+          <h3 class="font-orbitron text-sm font-bold tracking-wider text-white">SAVE WARPED AUDIO (.WAV)</h3>
+          <p class="font-mono text-[10px] text-slate-400 mt-0.5">PRESS ENTER TO SAVE • ESC TO CANCEL</p>
+        </div>
+        <button id="btnCloseSaveModal" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <form id="saveForm" class="space-y-4">
+        <div>
+          <label for="saveFilenameInput" class="block font-mono text-[11px] text-slate-300 mb-1.5">Output Filename</label>
+          <div class="flex items-stretch rounded-xl overflow-hidden border border-rackBorder focus-within:border-cyanNeon bg-void">
+            <input
+              id="saveFilenameInput"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="flex-1 bg-transparent px-3 py-2.5 font-mono text-xs text-white outline-none"
+            />
+            <span class="flex items-center px-3 bg-rack border-l border-rackBorder font-mono text-xs font-bold text-cyanNeon select-none">
+              .wav
+            </span>
+          </div>
+          <p id="saveAutoWarpHint" class="hidden mt-1.5 font-mono text-[10px] text-amberWarn">
+            Note: Audio hasn't been warped yet — saving will render at Target BPM first!
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="saveBitDepth" class="block font-mono text-[10px] text-slate-400 mb-1">PCM Bit Depth</label>
+            <select id="saveBitDepth" class="w-full rounded-lg bg-void border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-200 outline-none">
+              <option value="16" selected>16-bit PCM (Standard)</option>
+              <option value="24">24-bit PCM (Studio)</option>
+            </select>
+          </div>
+          <div>
+            <label for="saveChannels" class="block font-mono text-[10px] text-slate-400 mb-1">Channels</label>
+            <select id="saveChannels" class="w-full rounded-lg bg-void border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-200 outline-none">
+              <option value="original" selected>Keep Original</option>
+              <option value="mono">Mono Sum (1 ch)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" id="btnCancelSave" class="rounded-lg bg-rack hover:bg-slate-800 border border-rackBorder px-4 py-2 font-mono text-xs text-slate-300 transition">
+            Cancel
+          </button>
+          <button type="submit" id="btnConfirmSave" class="rounded-lg bg-gradient-to-r from-cyanNeon to-blue-500 hover:brightness-110 px-5 py-2 font-orbitron text-xs font-bold text-void shadow-[0_0_18px_rgba(0,240,255,0.45)] transition">
+            SAVE .WAV ↵
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SHORTCUTS MODAL (?) -->
+  <div id="shortcutsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-void/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-obsidian border border-cyanNeon/50 shadow-[0_0_45px_rgba(0,240,255,0.22)] p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-rackBorder pb-3">
+        <div>
+          <h3 class="font-orbitron text-sm font-bold tracking-wider text-white">TEMPO WARP // 2999 — QUICK KEYS</h3>
+          <p class="font-mono text-[10px] text-slate-400 mt-0.5">PRESS ? OR ESC TO CLOSE</p>
+        </div>
+        <button id="btnCloseShortcuts" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Open Audio File</span><span class="kbd-pill">Ctrl+O</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Save Warped WAV</span><span class="kbd-pill">Ctrl+S</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Play / Pause</span><span class="kbd-pill">Space</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Rewind Start</span><span class="kbd-pill">← / Home</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Warp Audio</span><span class="kbd-pill">W</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Revert to Original</span><span class="kbd-pill">R</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">A/B Compare</span><span class="kbd-pill">B</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Toggle Loop</span><span class="kbd-pill">L</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Metronome Click</span><span class="kbd-pill">K</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Tap Source BPM</span><span class="kbd-pill">T</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Load 112 BPM Demo</span><span class="kbd-pill">D</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Select Method 1–4</span><span class="kbd-pill">1 – 4</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING HOVER-TIP -->
+  <div id="cyberTooltip" class="hidden rounded-xl px-3 py-2 text-xs text-slate-200">
+    <div id="cyberTooltipText" class="leading-relaxed"></div>
+    <div id="cyberTooltipKey" class="hidden mt-1.5 pt-1.5 border-t border-rackBorder/80 flex items-center justify-between font-mono text-[10px] text-slate-400">
+      <span>QUICK KEY</span>
+      <span id="cyberTooltipKeyBadge" class="kbd-pill text-cyanNeon border-cyanNeon/60"></span>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION ENGINE -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         1. AUDIO CONTEXT & HELPERS
+      ========================================================================= */
+      let audioCtx = null;
+      const getAudioCtx = () => {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      };
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const linToDb = (lin) => (lin <= 1e-6 ? -96 : 20 * Math.log10(lin));
+      const dbToLin = (db) => Math.pow(10, db / 20);
+      const yieldFrame = () => new Promise((r) => setTimeout(r, 12));
+
+      function formatTime(sec) {
+        if (!isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        const cs = Math.floor((sec % 1) * 100);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+      }
+
+      /* =========================================================================
+         2. APPLICATION STATE & DOM REFERENCES
+      ========================================================================= */
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        fileInput: $('fileInput'),
+        globalDropOverlay: $('globalDropOverlay'),
+        emptyDropZone: $('emptyDropZone'),
+        beatLed: $('beatLed'),
+        statusDot: $('statusDot'),
+        headerFileName: $('headerFileName'),
+        headerFileMeta: $('headerFileMeta'),
+        btnLoadDemo: $('btnLoadDemo'),
+        btnDemoHero: $('btnDemoHero'),
+        btnUploadTop: $('btnUploadTop'),
+        btnUploadHero: $('btnUploadHero'),
+        btnWarp: $('btnWarp'),
+        btnWarpText: $('btnWarpText'),
+        warpSpinner: $('warpSpinner'),
+        warpIcon: $('warpIcon'),
+        btnRevert: $('btnRevert'),
+        revertLed: $('revertLed'),
+        btnSaveTop: $('btnSaveTop'),
+        btnShortcuts: $('btnShortcuts'),
+        chkBeatGrid: $('chkBeatGrid'),
+        btnMetronome: $('btnMetronome'),
+        metroDot: $('metroDot'),
+        timeCurrent: $('timeCurrent'),
+        timeTotal: $('timeTotal'),
+        barsCount: $('barsCount'),
+        selReadout: $('selReadout'),
+        selText: $('selText'),
+        btnClearSel: $('btnClearSel'),
+        waveWrap: $('waveWrap'),
+        waveCanvas: $('waveCanvas'),
+        warpProgressOverlay: $('warpProgressOverlay'),
+        warpProgressLabel: $('warpProgressLabel'),
+        warpProgressBar: $('warpProgressBar'),
+        vuL: $('vuL'),
+        vuR: $('vuR'),
+        vuPeakTxt: $('vuPeakTxt'),
+        btnRewind: $('btnRewind'),
+        btnPlay: $('btnPlay'),
+        iconPlay: $('iconPlay'),
+        iconPause: $('iconPause'),
+        playBtnLabel: $('playBtnLabel'),
+        btnLoop: $('btnLoop'),
+        btnModeOrig: $('btnModeOrig'),
+        btnModeWarp: $('btnModeWarp'),
+        btnTrimToLoop: $('btnTrimToLoop'),
+        telSpeed: $('telSpeed'),
+        telPitchDelta: $('telPitchDelta'),
+        telNewLen: $('telNewLen'),
+        telMonitor: $('telMonitor'),
+        bpmConfidenceBadge: $('bpmConfidenceBadge'),
+        btnReanalyze: $('btnReanalyze'),
+        sourceBpmInput: $('sourceBpmInput'),
+        btnSrcHalf: $('btnSrcHalf'),
+        btnSrcDouble: $('btnSrcDouble'),
+        btnTapSource: $('btnTapSource'),
+        bpmCandidates: $('bpmCandidates'),
+        rngDownbeat: $('rngDownbeat'),
+        valDownbeat: $('valDownbeat'),
+        btnDownbeatFromPlayhead: $('btnDownbeatFromPlayhead'),
+        btnMatchSource: $('btnMatchSource'),
+        targetBpmInput: $('targetBpmInput'),
+        targetBpmSlider: $('targetBpmSlider'),
+        pitchShiftBox: $('pitchShiftBox'),
+        rngPitchShift: $('rngPitchShift'),
+        valPitchShift: $('valPitchShift'),
+        pitchLockNote: $('pitchLockNote'),
+        chkNormalize: $('chkNormalize'),
+        chkDeclick: $('chkDeclick'),
+        selWindowSize: $('selWindowSize'),
+        methodCards: $('methodCards'),
+        statusLog: $('statusLog'),
+        saveModal: $('saveModal'),
+        saveForm: $('saveForm'),
+        saveFilenameInput: $('saveFilenameInput'),
+        saveAutoWarpHint: $('saveAutoWarpHint'),
+        saveBitDepth: $('saveBitDepth'),
+        saveChannels: $('saveChannels'),
+        btnCloseSaveModal: $('btnCloseSaveModal'),
+        btnCancelSave: $('btnCancelSave'),
+        shortcutsModal: $('shortcutsModal'),
+        btnCloseShortcuts: $('btnCloseShortcuts'),
+        cyberTooltip: $('cyberTooltip'),
+        cyberTooltipText: $('cyberTooltipText'),
+        cyberTooltipKey: $('cyberTooltipKey'),
+        cyberTooltipKeyBadge: $('cyberTooltipKeyBadge'),
+      };
+
+      const state = {
+        fileName: 'synth_groove_112bpm',
+        originalBuffer: null,
+        warpedBuffer: null,
+        activeMode: 'orig', // 'orig' | 'warped'
+        sourceBpm: 120.0,
+        targetBpm: 128.0,
+        warpedBpm: 128.0,
+        downbeatMs: 0,
+        method: 'wsola', // 'varispeed' | 'wsola' | 'vocoder' | 'slice'
+        pitchShiftSt: 0,
+        isPlaying: false,
+        loop: true,
+        metronome: false,
+        playOffset: 0,
+        playStartCtxTime: 0,
+        sourceNode: null,
+        analyserL: null,
+        analyserR: null,
+        metroTimer: null,
+        nextMetroTime: 0,
+        nextMetroBeatIdx: 0,
+        selStart: null,
+        selEnd: null,
+        tapTimes: [],
+        isWarping: false,
+      };
+
+      function setLog(msg) {
+        els.statusLog.textContent = msg;
+      }
+
+      function getActiveBuffer() {
+        return state.activeMode === 'warped' && state.warpedBuffer
+          ? state.warpedBuffer
+          : state.originalBuffer;
+      }
+
+      function getActiveBpm() {
+        return state.activeMode === 'warped' && state.warpedBuffer
+          ? state.warpedBpm
+          : state.sourceBpm;
+      }
+
+      function getActiveDownbeatSec() {
+        if (state.activeMode === 'warped' && state.warpedBuffer) {
+          return (state.downbeatMs / 1000) * (state.sourceBpm / state.warpedBpm);
+        }
+        return state.downbeatMs / 1000;
+      }
+
+      /* =========================================================================
+         3. RADIX-2 FFT (FOR PHASE-LOCKED STFT VOCODER)
+      ========================================================================= */
+      class Radix2FFT {
+        constructor(size) {
+          this.size = size;
+          this.cos = new Float32Array(size / 2);
+          this.sin = new Float32Array(size / 2);
+          this.rev = new Uint32Array(size);
+          const bits = Math.log2(size);
+          for (let i = 0; i < size / 2; i++) {
+            const ang = (-2 * Math.PI * i) / size;
+            this.cos[i] = Math.cos(ang);
+            this.sin[i] = Math.sin(ang);
+          }
+          for (let i = 0; i < size; i++) {
+            let r = 0;
+            for (let b = 0; b < bits; b++) r = (r << 1) | ((i >> b) & 1);
+            this.rev[i] = r;
+          }
+        }
+        transform(re, im, inverse = false) {
+          const n = this.size;
+          const rev = this.rev;
+          for (let i = 0; i < n; i++) {
+            const j = rev[i];
+            if (j > i) {
+              let tr = re[i]; re[i] = re[j]; re[j] = tr;
+              let ti = im[i]; im[i] = im[j]; im[j] = ti;
+            }
+          }
+          const sign = inverse ? -1 : 1;
+          for (let len = 2; len <= n; len <<= 1) {
+            const half = len >> 1;
+            const step = n / len;
+            for (let i = 0; i < n; i += len) {
+              for (let j = 0; j < half; j++) {
+                const idx = j * step;
+                const wr = this.cos[idx];
+                const wi = sign * this.sin[idx];
+                const k = i + j;
+                const l = k + half;
+                const tr = wr * re[l] - wi * im[l];
+                const ti = wr * im[l] + wi * re[l];
+                re[l] = re[k] - tr;
+                im[l] = im[k] - ti;
+                re[k] += tr;
+                im[k] += ti;
+              }
+            }
+          }
+          if (inverse) {
+            const invN = 1 / n;
+            for (let i = 0; i < n; i++) {
+              re[i] *= invN;
+              im[i] *= invN;
+            }
+          }
+        }
+      }
+
+      /* =========================================================================
+         4. AUTOMATIC BPM & DOWNBEAT OFFSET DETECTOR
+            Multi-band onset energy flux + weighted autocorrelation + phase fold
+      ========================================================================= */
+      function detectBPMAndOffset(buffer) {
+        const sr = buffer.sampleRate;
+        const len = buffer.length;
+        // Analyze up to first 60 seconds for speed & accuracy
+        const maxSamples = Math.min(len, Math.floor(sr * 60));
+        const mono = new Float32Array(maxSamples);
+        const nCh = buffer.numberOfChannels;
+        for (let c = 0; c < nCh; c++) {
+          const d = buffer.getChannelData(c);
+          for (let i = 0; i < maxSamples; i++) mono[i] += d[i] / nCh;
+        }
+
+        // Compute low-band (~180Hz LPF) & high-band (~HPF) energy envelope in ~10ms hops
+        const hop = Math.max(128, Math.round(sr * 0.01));
+        const envRate = sr / hop;
+        const numFrames = Math.floor(maxSamples / hop);
+        if (numFrames < 40) {
+          return { bpm: 120.0, confidence: 0, offsetMs: 0, candidates: [] };
+        }
+
+        const lpAlpha = 1 - Math.exp((-2 * Math.PI * 180) / sr);
+        const lowE = new Float32Array(numFrames);
+        const fullE = new Float32Array(numFrames);
+        let lpState = 0;
+
+        for (let f = 0; f < numFrames; f++) {
+          let sLo = 0, sFull = 0;
+          const base = f * hop;
+          for (let j = 0; j < hop; j++) {
+            const x = mono[base + j];
+            lpState += lpAlpha * (x - lpState);
+            sLo += lpState * lpState;
+            sFull += x * x;
+          }
+          lowE[f] = Math.sqrt(sLo / hop);
+          fullE[f] = Math.sqrt(sFull / hop);
+        }
+
+        // Half-wave rectified onset flux (weighted heavily toward kick/bass + transient punch)
+        const onset = new Float32Array(numFrames);
+        for (let f = 1; f < numFrames; f++) {
+          const dLo = Math.max(0, lowE[f] - lowE[f - 1]);
+          const dFull = Math.max(0, fullE[f] - fullE[f - 1]);
+          onset[f] = dLo * 1.45 + dFull * 0.75;
+        }
+
+        // Adaptive local mean subtraction to isolate crisp transients
+        const win = 8;
+        const cleanOnset = new Float32Array(numFrames);
+        for (let f = 0; f < numFrames; f++) {
+          let sum = 0, cnt = 0;
+          for (let k = Math.max(0, f - win); k <= Math.min(numFrames - 1, f + win); k++) {
+            sum += onset[k]; cnt++;
+          }
+          cleanOnset[f] = Math.max(0, onset[f] - (sum / cnt) * 0.85);
+        }
+
+        // Autocorrelation over BPM range 62..190
+        const minBpm = 62, maxBpm = 190;
+        const minLag = Math.max(10, Math.floor((60 / maxBpm) * envRate));
+        const maxLag = Math.min(Math.floor(numFrames / 2), Math.ceil((60 / minBpm) * envRate));
+        const acf = new Float32Array(maxLag + 1);
+
+        let maxAcf = 0;
+        for (let lag = minLag; lag <= maxLag; lag++) {
+          let sum = 0;
+          const limit = numFrames - lag;
+          for (let i = 0; i < limit; i++) {
+            sum += cleanOnset[i] * cleanOnset[i + lag];
+          }
+          sum /= limit;
+
+          // Harmonic reinforcement (2x beat period + half-beat consistency)
+          const bpm = (60 * envRate) / lag;
+          const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 118) / 0.62, 2));
+          const score = sum * (0.72 + 0.28 * prior);
+          acf[lag] = score;
+          if (score > maxAcf) maxAcf = score;
+        }
+
+        if (maxAcf <= 1e-10) {
+          return { bpm: 120.0, confidence: 0, offsetMs: 0, candidates: [] };
+        }
+
+        // Find local peaks in autocorrelation for top BPM candidates
+        const peaks = [];
+        for (let lag = minLag + 1; lag < maxLag; lag++) {
+          if (acf[lag] > acf[lag - 1] && acf[lag] >= acf[lag + 1]) {
+            // Parabolic interpolation around peak lag for sub-frame BPM precision
+            const y0 = acf[lag - 1], y1 = acf[lag], y2 = acf[lag + 1];
+            const denom = 2 * (y0 - 2 * y1 + y2);
+            const delta = Math.abs(denom) > 1e-12 ? clamp((y0 - y2) / denom, -0.5, 0.5) : 0;
+            const exactLag = lag + delta;
+            const bpm = (60 * envRate) / exactLag;
+            peaks.push({ bpm, score: y1, lag: exactLag });
+          }
+        }
+        peaks.sort((a, b) => b.score - a.score);
+
+        // Deduplicate near-identical candidates
+        const candidates = [];
+        for (const p of peaks) {
+          if (!candidates.some((c) => Math.abs(c.bpm - p.bpm) < 2.2)) {
+            candidates.push({
+              bpm: Math.round(p.bpm * 10) / 10,
+              confidence: Math.min(99, Math.round((p.score / maxAcf) * 100)),
+              lag: p.lag,
+            });
+          }
+          if (candidates.length >= 3) break;
+        }
+
+        const best = candidates[0] || { bpm: 120.0, confidence: 0, lag: (60 * envRate) / 120 };
+
+        // Snap near-integer BPMs (within 0.18 BPM of an integer) for clean DAW loops
+        let finalBpm = best.bpm;
+        if (Math.abs(finalBpm - Math.round(finalBpm)) < 0.18) {
+          finalBpm = Math.round(finalBpm);
+        }
+
+        // Detect Beat-1 Downbeat Phase Offset (fold onset envelope modulo 1 beat period)
+        const beatFrames = (60 / finalBpm) * envRate;
+        const bins = Math.max(8, Math.round(beatFrames));
+        const phaseHist = new Float32Array(bins);
+        for (let f = 0; f < numFrames; f++) {
+          const b = Math.floor(((f % beatFrames) / beatFrames) * bins) % bins;
+          phaseHist[b] += cleanOnset[f];
+        }
+        let bestBin = 0, bestPhaseVal = -1;
+        for (let b = 0; b < bins; b++) {
+          if (phaseHist[b] > bestPhaseVal) {
+            bestPhaseVal = phaseHist[b];
+            bestBin = b;
+          }
+        }
+        let offsetMs = Math.round(((bestBin / bins) * (60 / finalBpm)) * 1000);
+        // If offset is within 18ms of 0 or beat end, snap cleanly to 0ms
+        const beatMs = (60 / finalBpm) * 1000;
+        if (offsetMs < 18 || beatMs - offsetMs < 18) offsetMs = 0;
+
+        // Rough confidence heuristic comparing peak to mean autocorrelation
+        let meanAcf = 0;
+        for (let l = minLag; l <= maxLag; l++) meanAcf += acf[l];
+        meanAcf /= (maxLag - minLag + 1);
+        const ratio = maxAcf / (meanAcf + 1e-12);
+        const confidence = clamp(Math.round(((ratio - 1.2) / 3.2) * 100), 15, 99);
+
+        return { bpm: finalBpm, confidence, offsetMs, candidates };
+      }
+
+      /* =========================================================================
+         5. SYNTHESIZED 112 BPM DEMO GROOVE (FOR INSTANT TESTING)
+      ========================================================================= */
+      function generateDemoGroove() {
+        const ctx = getAudioCtx();
+        const sr = ctx.sampleRate;
+        const bpm = 112;
+        const beatSec = 60 / bpm;
+        const bars = 4;
+        const totalBeats = bars * 4;
+        const dur = totalBeats * beatSec;
+        const len = Math.floor(sr * dur);
+        const buf = ctx.createBuffer(2, len, sr);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        // Chords per bar (Am9 - Fmaj7 - Dm9 - Em7)
+        const chordRoots = [220, 174.61, 146.83, 164.81];
+        const bassFreqs = [55, 43.65, 36.71, 41.20];
+        let seed = 42069;
+        const rand = () => { seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5) - 1; };
+        let hpIn = 0, hpOut = 0;
+
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const beatPos = t / beatSec;
+          const barIdx = Math.min(3, Math.floor(beatPos / 4));
+          const stepPos = (beatPos * 4) % 16; // 16th note position inside bar
+          const stepIdx = Math.floor(stepPos);
+          const stepLocalSec = (stepPos - stepIdx) * (beatSec / 4);
+
+          let sigL = 0, sigR = 0;
+
+          // 1) Punchy Kick on steps 0, 6, 8, 10
+          if (stepIdx === 0 || stepIdx === 6 || stepIdx === 8 || stepIdx === 10) {
+            const kt = stepLocalSec;
+            const kf = 48 + 135 * Math.exp(-kt * 40);
+            const kEnv = Math.exp(-kt * 13);
+            const kick = Math.tanh(Math.sin(2 * Math.PI * kf * kt) * 1.4) * kEnv * 0.62;
+            sigL += kick; sigR += kick;
+          }
+
+          // 2) Crisp Snare on steps 4 & 12
+          if (stepIdx === 4 || stepIdx === 12) {
+            const st = stepLocalSec;
+            const n = rand();
+            const hp = 0.8 * (hpOut + n - hpIn);
+            hpIn = n; hpOut = hp;
+            const sn = (Math.sin(2 * Math.PI * 190 * st) * Math.exp(-st * 24) * 0.4 + hp * Math.exp(-st * 16) * 0.65) * 0.65;
+            sigL += sn * 0.96; sigR += sn * 1.04;
+          }
+
+          // 3) 8th-note metallic hi-hat pulse
+          if (stepIdx % 2 === 0) {
+            const ht = stepLocalSec;
+            const n = rand();
+            const accent = stepIdx % 4 === 2 ? 0.24 : 0.14;
+            const hat = n * Math.exp(-ht * 55) * accent;
+            sigL += hat * 1.1; sigR += hat * 0.9;
+          }
+
+          // 4) Warm Sub Bass pulse
+          const bf = bassFreqs[barIdx];
+          const bassEnv = 0.55 + 0.45 * Math.sin(Math.PI * (beatPos % 1));
+          const bass = Math.sin(2 * Math.PI * bf * t) * 0.22 * bassEnv + Math.sin(4 * Math.PI * bf * t) * 0.08 * bassEnv;
+          sigL += bass; sigR += bass;
+
+          // 5) Lush Cyberpunk Synth Chord Pad (so Pitch-Lock vs Varispeed is crystal clear!)
+          const root = chordRoots[barIdx];
+          const padEnv = Math.sin(Math.PI * clamp((beatPos % 4) / 4, 0, 1)) * 0.55 + 0.45;
+          const chordL =
+            Math.sin(2 * Math.PI * root * t) +
+            0.7 * Math.sin(2 * Math.PI * root * 1.189 * t + 0.2) +
+            0.6 * Math.sin(2 * Math.PI * root * 1.498 * t + 0.5) +
+            0.45 * Math.sin(2 * Math.PI * root * 1.782 * t);
+          const chordR =
+            Math.sin(2 * Math.PI * (root * 1.003) * t) +
+            0.7 * Math.sin(2 * Math.PI * (root * 1.191) * t + 0.6) +
+            0.6 * Math.sin(2 * Math.PI * (root * 1.495) * t + 1.1) +
+            0.45 * Math.sin(2 * Math.PI * (root * 1.785) * t);
+          sigL += chordL * 0.075 * padEnv;
+          sigR += chordR * 0.075 * padEnv;
+
+          L[i] = clamp(sigL, -0.95, 0.95);
+          R[i] = clamp(sigR, -0.95, 0.95);
+        }
+
+        loadAudioBuffer(buf, 'synth_groove_112bpm');
+        setLog('Generated 4-bar 112 BPM Cyberpunk Demo Groove (Kick, Snare, Hats, Bass & Chords).');
+      }
+
+      /* =========================================================================
+         6. FOUR PRO AUDIO TIME-WARPING DSP ENGINES
+            1) Tape Varispeed (Cubic Hermite Resampling)
+            2) WSOLA Granular Pitch-Lock (Cross-Correlation Overlap-Add)
+            3) Phase-Locked STFT Vocoder (2048-pt FFT + Peak Identity Locking)
+            4) Beat-Slice Transient Chop (Grid-Aligned Slicing)
+      ========================================================================= */
+
+      // Cubic Hermite (Catmull-Rom) Resampler: reads at `rate` input samples per output sample
+      function resampleCubic(channels, rate) {
+        const inLen = channels[0].length;
+        const outLen = Math.max(64, Math.round(inLen / rate));
+        return channels.map((src) => {
+          const dst = new Float32Array(outLen);
+          for (let i = 0; i < outLen; i++) {
+            const pos = i * rate;
+            const i1 = Math.floor(pos);
+            const t = pos - i1;
+            const p0 = src[Math.max(0, i1 - 1)];
+            const p1 = src[Math.min(inLen - 1, i1)];
+            const p2 = src[Math.min(inLen - 1, i1 + 1)];
+            const p3 = src[Math.min(inLen - 1, i1 + 2)];
+            const a = -0.5 * p0 + 1.5 * p1 - 1.5 * p2 + 0.5 * p3;
+            const b = p0 - 2.5 * p1 + 2.0 * p2 - 0.5 * p3;
+            const c = -0.5 * p0 + 0.5 * p2;
+            dst[i] = ((a * t + b) * t + c) * t + p1;
+          }
+          return dst;
+        });
+      }
+
+      // WSOLA Pitch-Locked Time-Stretch (stretchFactor > 1 makes longer, < 1 makes shorter)
+      async function stretchWSOLA(channels, sr, stretchFactor, windowPreset, onProgress) {
+        const inLen = channels[0].length;
+        const outLen = Math.max(256, Math.round(inLen * stretchFactor));
+        const nCh = channels.length;
+
+        const winMs = windowPreset === 'small' ? 28 : windowPreset === 'large' ? 64 : 44;
+        let W = Math.round((sr * winMs) / 1000);
+        if (W % 2 !== 0) W++;
+        const Hs = W >> 1; // 50% overlap -> exact Hann COLA = 1.0
+        const searchRad = Math.max(64, Math.round((sr * 12) / 1000));
+
+        const hann = new Float32Array(W);
+        for (let i = 0; i < W; i++) {
+          hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / W));
+        }
+
+        // Mono reference for phase-coherent stereo cross-correlation
+        const mono = new Float32Array(inLen);
+        for (let c = 0; c < nCh; c++) {
+          const ch = channels[c];
+          for (let i = 0; i < inLen; i++) mono[i] += ch[i] / nCh;
+        }
+
+        const outChannels = Array.from({ length: nCh }, () => new Float32Array(outLen + W));
+        const normBuf = new Float32Array(outLen + W);
+
+        let prevActualInPos = 0;
+        const totalFrames = Math.ceil(outLen / Hs);
+
+        for (let frame = 0; frame < totalFrames; frame++) {
+          const outPos = frame * Hs;
+          const targetInPos = Math.round(outPos / stretchFactor);
+          let bestInPos = clamp(targetInPos, 0, Math.max(0, inLen - W));
+
+          if (frame > 0) {
+            // Natural continuation of previous frame
+            const naturalPos = prevActualInPos + Hs;
+            if (naturalPos + Hs < inLen) {
+              const sMin = Math.max(0, targetInPos - searchRad);
+              const sMax = Math.min(inLen - W, targetInPos + searchRad);
+              let bestCorr = -Infinity;
+
+              // Subsampled cross-correlation (stride 2) for fast responsive browser DSP
+              const corrLen = Hs;
+              for (let cand = sMin; cand <= sMax; cand += 2) {
+                let dot = 0, e1 = 0, e2 = 0;
+                for (let j = 0; j < corrLen; j += 2) {
+                  const a = mono[naturalPos + j];
+                  const b = mono[cand + j];
+                  dot += a * b;
+                  e1 += a * a;
+                  e2 += b * b;
+                }
+                const score = dot / (Math.sqrt(e1 * e2) + 1e-8);
+                if (score > bestCorr) {
+                  bestCorr = score;
+                  bestInPos = cand;
+                }
+              }
+            }
+          }
+
+          prevActualInPos = bestInPos;
+
+          // Overlap-add all channels synchronously with same splice offset
+          for (let i = 0; i < W; i++) {
+            const w = hann[i];
+            const srcIdx = bestInPos + i;
+            if (srcIdx < inLen) {
+              for (let c = 0; c < nCh; c++) {
+                outChannels[c][outPos + i] += channels[c][srcIdx] * w;
+              }
+              normBuf[outPos + i] += w;
+            }
+          }
+
+          if (frame % 48 === 0) {
+            onProgress(frame / totalFrames);
+            await yieldFrame();
+          }
+        }
+
+        return outChannels.map((ch) => {
+          const trimmed = new Float32Array(outLen);
+          for (let i = 0; i < outLen; i++) {
+            trimmed[i] = normBuf[i] > 1e-5 ? ch[i] / normBuf[i] : 0;
+          }
+          return trimmed;
+        });
+      }
+
+      // Phase-Locked STFT Vocoder (Laroche-Dolson Identity Peak Phase Locking)
+      async function stretchPhaseVocoder(channels, stretchFactor, windowPreset, onProgress) {
+        const N = windowPreset === 'small' ? 1024 : windowPreset === 'large' ? 4096 : 2048;
+        const Hs = N >> 2; // 75% overlap
+        const half = (N >> 1) + 1;
+        const fft = new Radix2FFT(N);
+        const hann = new Float32Array(N);
+        for (let i = 0; i < N; i++) hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / N));
+
+        const inLen = channels[0].length;
+        const outLen = Math.max(N, Math.round(inLen * stretchFactor));
+        const nCh = channels.length;
+        const outChannels = Array.from({ length: nCh }, () => new Float32Array(outLen + N));
+        const normBuf = new Float32Array(outLen + N);
+
+        const omega = new Float32Array(half);
+        for (let k = 0; k < half; k++) omega[k] = (2 * Math.PI * k) / N;
+
+        const re = new Float32Array(N);
+        const im = new Float32Array(N);
+        const mag = new Float32Array(half);
+        const phase = new Float32Array(half);
+        const totalFrames = Math.ceil(outLen / Hs);
+
+        for (let c = 0; c < nCh; c++) {
+          const src = channels[c];
+          const dst = outChannels[c];
+          const prevPhase = new Float32Array(half);
+          const synthPhase = new Float32Array(half);
+          const peakList = new Int32Array(half);
+          let prevInPos = 0;
+
+          for (let frame = 0; frame < totalFrames; frame++) {
+            const outPos = frame * Hs;
+            const inPos = clamp(Math.round(outPos / stretchFactor), 0, Math.max(0, inLen - N));
+            const actualHa = frame === 0 ? Hs : Math.max(1, inPos - prevInPos);
+            prevInPos = inPos;
+
+            for (let i = 0; i < N; i++) {
+              re[i] = (inPos + i < inLen ? src[inPos + i] : 0) * hann[i];
+              im[i] = 0;
+            }
+            fft.transform(re, im, false);
+
+            for (let k = 0; k < half; k++) {
+              mag[k] = Math.hypot(re[k], im[k]);
+              phase[k] = Math.atan2(im[k], re[k]);
+            }
+
+            if (frame === 0) {
+              synthPhase.set(phase);
+            } else {
+              // Identify spectral magnitude peaks for identity phase locking
+              let numPeaks = 0;
+              for (let k = 1; k < half - 1; k++) {
+                if (mag[k] > mag[k - 1] && mag[k] >= mag[k + 1]) {
+                  peakList[numPeaks++] = k;
+                }
+              }
+
+              // Propagate true instantaneous phase at peaks
+              const newSynth = new Float32Array(half);
+              for (let p = 0; p < numPeaks; p++) {
+                const k = peakList[p];
+                let dPhi = phase[k] - prevPhase[k] - omega[k] * actualHa;
+                dPhi = dPhi - 2 * Math.PI * Math.round(dPhi / (2 * Math.PI));
+                const instFreq = omega[k] + dPhi / actualHa;
+                newSynth[k] = synthPhase[k] + instFreq * Hs;
+              }
+
+              // Lock non-peak bins to their nearest peak's phase rotation
+              if (numPeaks > 0) {
+                let pIdx = 0;
+                for (let k = 0; k < half; k++) {
+                  while (pIdx + 1 < numPeaks && Math.abs(peakList[pIdx + 1] - k) < Math.abs(peakList[pIdx] - k)) {
+                    pIdx++;
+                  }
+                  const pk = peakList[pIdx];
+                  if (k !== pk) {
+                    newSynth[k] = newSynth[pk] + (phase[k] - phase[pk]);
+                  }
+                }
+              } else {
+                for (let k = 0; k < half; k++) {
+                  let dPhi = phase[k] - prevPhase[k] - omega[k] * actualHa;
+                  dPhi = dPhi - 2 * Math.PI * Math.round(dPhi / (2 * Math.PI));
+                  newSynth[k] = synthPhase[k] + (omega[k] + dPhi / actualHa) * Hs;
+                }
+              }
+              synthPhase.set(newSynth);
+            }
+            prevPhase.set(phase);
+
+            // Reconstruct complex spectrum (conjugate symmetric)
+            for (let k = 0; k < half; k++) {
+              const r = mag[k] * Math.cos(synthPhase[k]);
+              const m = mag[k] * Math.sin(synthPhase[k]);
+              re[k] = r;
+              im[k] = m;
+              if (k > 0 && k < N >> 1) {
+                re[N - k] = r;
+                im[N - k] = -m;
+              }
+            }
+
+            fft.transform(re, im, true);
+            for (let i = 0; i < N; i++) {
+              const w = hann[i];
+              dst[outPos + i] += re[i] * w;
+              if (c === 0) normBuf[outPos + i] += w * w;
+            }
+
+            if (frame % 32 === 0) {
+              onProgress((c + frame / totalFrames) / nCh);
+              await yieldFrame();
+            }
+          }
+        }
+
+        return outChannels.map((ch) => {
+          const trimmed = new Float32Array(outLen);
+          for (let i = 0; i < outLen; i++) {
+            trimmed[i] = normBuf[i] > 1e-6 ? ch[i] / normBuf[i] : 0;
+          }
+          return trimmed;
+        });
+      }
+
+      // Beat-Slice Transient Chop (8th-note grid slicing with smooth micro-fades)
+      async function stretchBeatSlice(channels, sr, srcBpm, tgtBpm, downbeatMs, onProgress) {
+        const inLen = channels[0].length;
+        const ratio = srcBpm / tgtBpm;
+        const outLen = Math.max(256, Math.round(inLen * ratio));
+        const nCh = channels.length;
+        const outChannels = Array.from({ length: nCh }, () => new Float32Array(outLen));
+
+        // 8th-note slice step (2 slices per beat)
+        const srcStep = (60 / srcBpm / 2) * sr;
+        const tgtStep = (60 / tgtBpm / 2) * sr;
+        const offsetSamples = (downbeatMs / 1000) * sr;
+        const fadeLen = Math.min(Math.floor(sr * 0.008), Math.floor(tgtStep * 0.2));
+
+        // Copy pre-downbeat lead-in if present
+        const leadInSrc = Math.min(inLen, Math.round(offsetSamples));
+        const leadInTgt = Math.min(outLen, Math.round(offsetSamples * ratio));
+        for (let c = 0; c < nCh; c++) {
+          for (let i = 0; i < Math.min(leadInSrc, leadInTgt); i++) {
+            outChannels[c][i] = channels[c][i];
+          }
+        }
+
+        const numSlices = Math.ceil((inLen - offsetSamples) / srcStep);
+        for (let s = 0; s < numSlices; s++) {
+          const srcStart = Math.round(offsetSamples + s * srcStep);
+          const tgtStart = Math.round(offsetSamples * ratio + s * tgtStep);
+          if (srcStart >= inLen || tgtStart >= outLen) break;
+
+          const availSrc = Math.min(Math.round(srcStep), inLen - srcStart);
+          const availTgt = Math.min(Math.round(tgtStep), outLen - tgtStart);
+          const copyLen = Math.min(availSrc, availTgt);
+
+          for (let i = 0; i < copyLen; i++) {
+            let env = 1.0;
+            if (i < fadeLen) env = i / fadeLen;
+            else if (i > copyLen - fadeLen) env = (copyLen - i) / fadeLen;
+            for (let c = 0; c < nCh; c++) {
+              outChannels[c][tgtStart + i] += channels[c][srcStart + i] * env;
+            }
+          }
+
+          // If slowing down (availTgt > availSrc), gently mirror-fade the tail to avoid hollow gaps
+          if (availTgt > availSrc && availSrc > fadeLen * 2) {
+            const gap = availTgt - availSrc;
+            const tailLen = Math.min(gap, Math.floor(availSrc * 0.55));
+            for (let i = 0; i < tailLen; i++) {
+              const revIdx = srcStart + availSrc - 1 - i;
+              const fade = Math.cos((Math.PI * 0.5 * i) / tailLen) * 0.45;
+              for (let c = 0; c < nCh; c++) {
+                outChannels[c][tgtStart + availSrc + i] += channels[c][revIdx] * fade;
+              }
+            }
+          }
+
+          if (s % 24 === 0) {
+            onProgress(s / numSlices);
+            await yieldFrame();
+          }
+        }
+
+        return outChannels;
+      }
+
+      async function runWarpEngine() {
+        if (!state.originalBuffer || state.isWarping) return null;
+        state.isWarping = true;
+        els.btnWarp.disabled = true;
+        els.warpSpinner.classList.remove('hidden');
+        els.warpIcon.classList.add('hidden');
+        els.btnWarpText.textContent = 'WARPING...';
+        els.warpProgressOverlay.classList.remove('hidden');
+        els.warpProgressOverlay.classList.add('flex');
+        els.warpProgressBar.style.width = '4%';
+
+        const t0 = performance.now();
+        const srcBuf = state.originalBuffer;
+        const sr = srcBuf.sampleRate;
+        const nCh = srcBuf.numberOfChannels;
+        const srcChannels = [];
+        for (let c = 0; c < nCh; c++) srcChannels.push(new Float32Array(srcBuf.getChannelData(c)));
+
+        const tempoRatio = state.targetBpm / state.sourceBpm; // >1 faster
+        const timeStretchFactor = state.sourceBpm / state.targetBpm; // >1 longer
+        const pitchRate = state.method === 'varispeed' ? 1.0 : Math.pow(2, state.pitchShiftSt / 12);
+        const winPreset = els.selWindowSize.value;
+
+        const setProg = (p, label) => {
+          els.warpProgressBar.style.width = `${clamp(Math.round(p * 100), 4, 100)}%`;
+          if (label) els.warpProgressLabel.textContent = label;
+        };
+
+        try {
+          let outChannels;
+
+          if (state.method === 'varispeed') {
+            setProg(0.35, 'VARISPEED CUBIC RESAMPLING...');
+            await yieldFrame();
+            outChannels = resampleCubic(srcChannels, tempoRatio);
+            setProg(0.95, 'FINALIZING...');
+          } else if (state.method === 'wsola') {
+            setProg(0.05, 'WSOLA CROSS-CORRELATION STRETCH...');
+            const effectiveStretch = timeStretchFactor * pitchRate;
+            let stretched = await stretchWSOLA(srcChannels, sr, effectiveStretch, winPreset, (p) => setProg(p * 0.85));
+            if (Math.abs(state.pitchShiftSt) > 0.01) {
+              setProg(0.9, 'APPLYING INDEPENDENT PITCH SHIFT...');
+              await yieldFrame();
+              stretched = resampleCubic(stretched, pitchRate);
+            }
+            outChannels = stretched;
+          } else if (state.method === 'vocoder') {
+            setProg(0.05, 'PHASE-LOCKED STFT VOCODER...');
+            const effectiveStretch = timeStretchFactor * pitchRate;
+            let stretched = await stretchPhaseVocoder(srcChannels, effectiveStretch, winPreset, (p) => setProg(p * 0.85));
+            if (Math.abs(state.pitchShiftSt) > 0.01) {
+              setProg(0.9, 'APPLYING INDEPENDENT PITCH SHIFT...');
+              await yieldFrame();
+              stretched = resampleCubic(stretched, pitchRate);
+            }
+            outChannels = stretched;
+          } else {
+            setProg(0.05, 'TRANSIENT BEAT-SLICE WARPING...');
+            let sliced = await stretchBeatSlice(srcChannels, sr, state.sourceBpm, state.targetBpm, state.downbeatMs, (p) => setProg(p * 0.85));
+            if (Math.abs(state.pitchShiftSt) > 0.01) {
+              // Pitch shift beat-sliced result via WSOLA + resample to preserve exact target BPM
+              setProg(0.88, 'APPLYING INDEPENDENT PITCH SHIFT...');
+              await yieldFrame();
+              const ps = await stretchWSOLA(sliced, sr, pitchRate, 'small', () => {});
+              sliced = resampleCubic(ps, pitchRate);
+            }
+            outChannels = sliced;
+          }
+
+          // Optional Edge De-Click (5ms micro-fade)
+          if (els.chkDeclick.checked) {
+            const fadeN = Math.min(Math.floor(sr * 0.005), Math.floor(outChannels[0].length * 0.1));
+            for (const ch of outChannels) {
+              for (let i = 0; i < fadeN; i++) {
+                const g = i / fadeN;
+                ch[i] *= g;
+                ch[ch.length - 1 - i] *= g;
+              }
+            }
+          }
+
+          // Optional Auto-Normalize (-0.5 dB)
+          if (els.chkNormalize.checked) {
+            let peak = 1e-6;
+            for (const ch of outChannels) {
+              for (let i = 0; i < ch.length; i++) {
+                const av = Math.abs(ch[i]);
+                if (av > peak) peak = av;
+              }
+            }
+            const gain = dbToLin(-0.5) / peak;
+            for (const ch of outChannels) {
+              for (let i = 0; i < ch.length; i++) ch[i] = clamp(ch[i] * gain, -0.99, 0.99);
+            }
+          }
+
+          const ctx = getAudioCtx();
+          const outBuf = ctx.createBuffer(outChannels.length, outChannels[0].length, sr);
+          for (let c = 0; c < outChannels.length; c++) outBuf.copyToChannel(outChannels[c], c);
+
+          const wasPlaying = state.isPlaying;
+          const relPos = srcBuf.duration > 0 ? getCurrentPlayTime() / getActiveBuffer().duration : 0;
+          if (wasPlaying) stopPlayback(true);
+
+          state.warpedBuffer = outBuf;
+          state.warpedBpm = state.targetBpm;
+          state.activeMode = 'warped';
+          state.selStart = null;
+          state.selEnd = null;
+          els.selReadout.classList.add('hidden');
+          els.btnTrimToLoop.disabled = true;
+
+          els.btnModeWarp.disabled = false;
+          setRevertState(true);
+          updateModeUI();
+          updateTelemetry();
+          els.timeTotal.textContent = formatTime(outBuf.duration);
+          drawWaveform();
+
+          if (wasPlaying) {
+            state.playOffset = clamp(relPos * outBuf.duration, 0, Math.max(0, outBuf.duration - 0.02));
+            startPlayback();
+          }
+
+          const ms = (performance.now() - t0).toFixed(0);
+          setLog(`Warped ${state.sourceBpm.toFixed(1)} → ${state.targetBpm.toFixed(1)} BPM via [${state.method.toUpperCase()}] in ${ms}ms (${outBuf.duration.toFixed(2)}s).`);
+          return outBuf;
+        } catch (err) {
+          setLog(`Warp Engine Error: ${err.message}`);
+          return null;
+        } finally {
+          state.isWarping = false;
+          els.btnWarp.disabled = false;
+          els.warpSpinner.classList.add('hidden');
+          els.warpIcon.classList.remove('hidden');
+          els.btnWarpText.textContent = 'WARP AUDIO';
+          els.warpProgressOverlay.classList.add('hidden');
+          els.warpProgressOverlay.classList.remove('flex');
+        }
+      }
+
+      /* =========================================================================
+         7. FILE LOADING, REVERT & UI STATE SYNC
+      ========================================================================= */
+      async function handleFile(file) {
+        if (!file) return;
+        try {
+          stopPlayback();
+          const ctx = getAudioCtx();
+          setLog(`Decoding "${file.name}"...`);
+          const arr = await file.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arr);
+          const baseName = file.name.replace(/\.[^/.]+$/, '');
+          loadAudioBuffer(decoded, baseName);
+        } catch (err) {
+          setLog(`Decode Error: ${err.message}`);
+        }
+      }
+
+      function runBpmAnalysis() {
+        if (!state.originalBuffer) return;
+        const res = detectBPMAndOffset(state.originalBuffer);
+        state.sourceBpm = res.bpm;
+        state.downbeatMs = res.offsetMs;
+
+        els.sourceBpmInput.value = res.bpm.toFixed(1);
+        els.rngDownbeat.max = Math.round((60 / res.bpm) * 1000);
+        els.rngDownbeat.value = res.offsetMs;
+        els.valDownbeat.textContent = `${res.offsetMs} ms`;
+
+        els.bpmConfidenceBadge.textContent = `LOCK ${res.confidence}%`;
+        els.bpmConfidenceBadge.className = res.confidence >= 65
+          ? 'rounded-md bg-emeraldNeon/15 border border-emeraldNeon/50 px-2 py-0.5 font-mono text-[10px] text-emeraldNeon font-bold'
+          : 'rounded-md bg-amberWarn/15 border border-amberWarn/50 px-2 py-0.5 font-mono text-[10px] text-amberWarn font-bold';
+
+        // Render top 3 candidate pills so user can one-click alternate readings
+        els.bpmCandidates.innerHTML = '';
+        if (res.candidates.length) {
+          res.candidates.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = idx === 0
+              ? 'flex items-center justify-between gap-2 rounded bg-cyanNeon/15 border border-cyanNeon/50 px-2 py-1 text-cyanNeon font-semibold text-[11px] transition'
+              : 'flex items-center justify-between gap-2 rounded bg-rack hover:bg-slate-800 border border-rackBorder px-2 py-1 text-slate-300 hover:text-cyanNeon text-[11px] transition';
+            btn.innerHTML = `<span>${c.bpm.toFixed(1)} BPM</span><span class="text-[9px] opacity-70">${c.confidence}%</span>`;
+            btn.addEventListener('click', () => {
+              setSourceBpm(c.bpm);
+              setLog(`Source BPM set to candidate ${c.bpm.toFixed(1)} BPM.`);
+            });
+            els.bpmCandidates.appendChild(btn);
+          });
+        } else {
+          els.bpmCandidates.innerHTML = '<span class="text-slate-500 text-[10px]">Manual BPM recommended</span>';
+        }
+
+        // Default Target BPM cleanly to detected BPM if not changed yet or keep musical jump
+        setTargetBpm(res.bpm);
+        updateTelemetry();
+        drawWaveform();
+        setLog(`Detected ${res.bpm.toFixed(1)} BPM (${res.confidence}% confidence, Beat 1 @ ${res.offsetMs}ms). Set Target BPM and click WARP AUDIO [W].`);
+      }
+
+      function loadAudioBuffer(buffer, baseName) {
+        stopPlayback();
+        state.fileName = baseName;
+        state.originalBuffer = buffer;
+        state.warpedBuffer = null;
+        state.activeMode = 'orig';
+        state.playOffset = 0;
+        state.selStart = null;
+        state.selEnd = null;
+
+        els.emptyDropZone.classList.add('hidden');
+        els.headerFileName.textContent = baseName;
+        els.headerFileMeta.textContent = `${(buffer.sampleRate / 1000).toFixed(1)} kHz • ${buffer.duration.toFixed(2)}s`;
+        els.statusDot.className = 'h-2 w-2 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]';
+
+        [els.btnWarp, els.btnSaveTop, els.btnRewind, els.btnPlay, els.btnLoop, els.btnModeOrig, els.btnMetronome, els.btnReanalyze, els.btnDownbeatFromPlayhead].forEach((b) => (b.disabled = false));
+        els.btnModeWarp.disabled = true;
+        els.btnTrimToLoop.disabled = true;
+        els.selReadout.classList.add('hidden');
+        setRevertState(false);
+
+        els.timeCurrent.textContent = formatTime(0);
+        els.timeTotal.textContent = formatTime(buffer.duration);
+        updateModeUI();
+        runBpmAnalysis();
+      }
+
+      function setRevertState(enabled) {
+        els.btnRevert.disabled = !enabled;
+        els.revertLed.className = enabled
+          ? 'h-2 w-2 rounded-full bg-amberWarn shadow-[0_0_8px_#ffb800] transition'
+          : 'h-2 w-2 rounded-full bg-slate-600 transition';
+      }
+
+      function revertToOriginal() {
+        if (!state.originalBuffer || !state.warpedBuffer) return;
+        const wasPlaying = state.isPlaying;
+        if (wasPlaying) stopPlayback(true);
+        state.warpedBuffer = null;
+        state.activeMode = 'orig';
+        state.playOffset = 0;
+        els.btnModeWarp.disabled = true;
+        setRevertState(false);
+        updateModeUI();
+        updateTelemetry();
+        els.timeTotal.textContent = formatTime(state.originalBuffer.duration);
+        drawWaveform();
+        if (wasPlaying) startPlayback();
+        setLog('Reverted to original unwarped audio buffer.');
+      }
+
+      function setSourceBpm(val) {
+        const clean = clamp(Math.round((Number(val) || 120) * 10) / 10, 30, 300);
+        state.sourceBpm = clean;
+        els.sourceBpmInput.value = clean.toFixed(1);
+        els.rngDownbeat.max = Math.round((60 / clean) * 1000);
+        updateTelemetry();
+        drawWaveform();
+      }
+
+      function setTargetBpm(val) {
+        const clean = clamp(Math.round((Number(val) || 120) * 10) / 10, 30, 300);
+        state.targetBpm = clean;
+        els.targetBpmInput.value = clean.toFixed(1);
+        els.targetBpmSlider.value = clamp(clean, 40, 220);
+        updateTelemetry();
+      }
+
+      function updateTelemetry() {
+        const ratio = state.targetBpm / state.sourceBpm;
+        els.telSpeed.textContent = `${(ratio * 100).toFixed(1)}%`;
+
+        const pitchSt = state.method === 'varispeed'
+          ? 12 * Math.log2(ratio)
+          : state.pitchShiftSt;
+        els.telPitchDelta.textContent = `${pitchSt >= 0 ? '+' : ''}${pitchSt.toFixed(2)} st`;
+
+        if (state.originalBuffer) {
+          const newDur = state.originalBuffer.duration * (state.sourceBpm / state.targetBpm);
+          els.telNewLen.textContent = formatTime(newDur);
+          const activeBuf = getActiveBuffer();
+          const activeBpm = getActiveBpm();
+          const bars = (activeBuf.duration / (60 / activeBpm)) / 4;
+          els.barsCount.textContent = `${bars.toFixed(1)}`;
+        } else {
+          els.telNewLen.textContent = '--:--.--';
+          els.barsCount.textContent = '--';
+        }
+
+        const isWarped = state.activeMode === 'warped' && state.warpedBuffer;
+        els.telMonitor.textContent = isWarped ? `WARPED (${state.warpedBpm.toFixed(0)})` : `ORIG (${state.sourceBpm.toFixed(0)})`;
+        els.telMonitor.className = isWarped ? 'text-emeraldNeon font-bold' : 'text-amberWarn font-bold';
+
+        // Visual hint on independent pitch shift box
+        const isVarispeed = state.method === 'varispeed';
+        els.rngPitchShift.disabled = isVarispeed;
+        els.pitchShiftBox.classList.toggle('opacity-45', isVarispeed);
+        els.pitchLockNote.textContent = isVarispeed
+          ? `Linked to speed (${(12 * Math.log2(ratio)).toFixed(2)} st)`
+          : 'Independent pitch shift active';
+      }
+
+      function updateModeUI() {
+        const isWarped = state.activeMode === 'warped' && state.warpedBuffer;
+        els.btnModeOrig.className = !isWarped
+          ? 'rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-amberWarn bg-amberWarn/15 border border-amberWarn/40 transition'
+          : 'rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-slate-500 hover:text-slate-300 transition';
+        els.btnModeWarp.className = isWarped
+          ? 'rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-emeraldNeon bg-emeraldNeon/15 border border-emeraldNeon/50 transition'
+          : 'rounded-md px-2.5 py-1 font-mono text-[11px] font-bold text-slate-500 hover:text-slate-300 transition';
+      }
+
+      /* =========================================================================
+         8. PLAYBACK ENGINE + SYNCED METRONOME CLICK TRACK
+      ========================================================================= */
+      function getCurrentPlayTime() {
+        if (!state.isPlaying || !audioCtx) return state.playOffset;
+        const buf = getActiveBuffer();
+        if (!buf) return 0;
+        const elapsed = audioCtx.currentTime - state.playStartCtxTime;
+        if (state.loop) {
+          const lStart = state.selStart !== null ? state.selStart : 0;
+          const lEnd = state.selEnd !== null ? state.selEnd : buf.duration;
+          const span = Math.max(0.05, lEnd - lStart);
+          return lStart + ((state.playOffset - lStart + elapsed) % span);
+        }
+        return Math.min(buf.duration, state.playOffset + elapsed);
+      }
+
+      function scheduleClick(ctx, time, isDownbeat) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isDownbeat ? 1550 : 980, time);
+        g.gain.setValueAtTime(0.28, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(time);
+        osc.stop(time + 0.04);
+
+        const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+        setTimeout(() => {
+          if (!state.isPlaying) return;
+          els.beatLed.className = isDownbeat
+            ? 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-cyanNeon shadow-[0_0_10px_#00f0ff]'
+            : 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-magentaNeon/80';
+          setTimeout(() => {
+            els.beatLed.className = 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-slate-600 transition-colors';
+          }, 80);
+        }, delayMs);
+      }
+
+      function startMetronomeLoop() {
+        stopMetronomeLoop();
+        if (!state.isPlaying || !audioCtx) return;
+        const beatDur = 60 / getActiveBpm();
+        const offsetSec = getActiveDownbeatSec();
+        const curPos = getCurrentPlayTime();
+
+        const beatsSinceOffset = (curPos - offsetSec) / beatDur;
+        const nextIdx = Math.ceil(beatsSinceOffset - 0.001);
+        const waitSec = Math.max(0, (offsetSec + nextIdx * beatDur) - curPos);
+
+        state.nextMetroBeatIdx = nextIdx;
+        state.nextMetroTime = audioCtx.currentTime + waitSec;
+
+        state.metroTimer = setInterval(() => {
+          if (!state.isPlaying || !audioCtx) return;
+          const bDur = 60 / getActiveBpm();
+          while (state.nextMetroTime < audioCtx.currentTime + 0.12) {
+            if (state.metronome) {
+              const isDown = ((state.nextMetroBeatIdx % 4) + 4) % 4 === 0;
+              scheduleClick(audioCtx, state.nextMetroTime, isDown);
+            }
+            state.nextMetroTime += bDur;
+            state.nextMetroBeatIdx++;
+          }
+        }, 25);
+      }
+
+      function stopMetronomeLoop() {
+        if (state.metroTimer) {
+          clearInterval(state.metroTimer);
+          state.metroTimer = null;
+        }
+      }
+
+      function startPlayback() {
+        const buf = getActiveBuffer();
+        if (!buf) return;
+        const ctx = getAudioCtx();
+        stopPlayback(true);
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const splitter = ctx.createChannelSplitter(2);
+        const aL = ctx.createAnalyser();
+        const aR = ctx.createAnalyser();
+        aL.fftSize = 256;
+        aR.fftSize = 256;
+
+        src.connect(ctx.destination);
+        src.connect(splitter);
+        splitter.connect(aL, 0);
+        splitter.connect(aR, buf.numberOfChannels > 1 ? 1 : 0);
+
+        let startAt = state.playOffset >= buf.duration - 0.02 ? 0 : state.playOffset;
+        if (state.loop) {
+          const lStart = state.selStart !== null ? state.selStart : 0;
+          const lEnd = state.selEnd !== null ? state.selEnd : buf.duration;
+          src.loop = true;
+          src.loopStart = lStart;
+          src.loopEnd = lEnd;
+          if (startAt < lStart || startAt >= lEnd) startAt = lStart;
+        }
+
+        state.playOffset = startAt;
+        state.playStartCtxTime = ctx.currentTime;
+        state.sourceNode = src;
+        state.analyserL = aL;
+        state.analyserR = aR;
+        state.isPlaying = true;
+
+        src.onended = () => {
+          if (state.sourceNode === src && !state.loop) {
+            state.isPlaying = false;
+            state.playOffset = 0;
+            stopMetronomeLoop();
+            updatePlayBtnUI();
+            drawWaveform();
+          }
+        };
+
+        src.start(0, startAt);
+        updatePlayBtnUI();
+        startMetronomeLoop();
+      }
+
+      function stopPlayback(keepOffset = false) {
+        if (state.isPlaying && !keepOffset) {
+          state.playOffset = getCurrentPlayTime();
+        }
+        stopMetronomeLoop();
+        if (state.sourceNode) {
+          try { state.sourceNode.onended = null; state.sourceNode.stop(); } catch (_) {}
+          state.sourceNode.disconnect();
+          state.sourceNode = null;
+        }
+        state.isPlaying = false;
+        updatePlayBtnUI();
+      }
+
+      function togglePlay() {
+        if (!getActiveBuffer()) return;
+        if (state.isPlaying) stopPlayback();
+        else startPlayback();
+      }
+
+      function switchABMode(mode) {
+        if (mode === 'warped' && !state.warpedBuffer) return;
+        if (state.activeMode === mode) return;
+        const wasPlaying = state.isPlaying;
+        const prevBuf = getActiveBuffer();
+        const relPos = prevBuf && prevBuf.duration > 0 ? getCurrentPlayTime() / prevBuf.duration : 0;
+        if (wasPlaying) stopPlayback(true);
+
+        state.activeMode = mode;
+        const nextBuf = getActiveBuffer();
+        state.playOffset = clamp(relPos * nextBuf.duration, 0, Math.max(0, nextBuf.duration - 0.02));
+        els.timeTotal.textContent = formatTime(nextBuf.duration);
+        updateModeUI();
+        updateTelemetry();
+        drawWaveform();
+        if (wasPlaying) startPlayback();
+      }
+
+      function updatePlayBtnUI() {
+        els.iconPlay.classList.toggle('hidden', state.isPlaying);
+        els.iconPause.classList.toggle('hidden', !state.isPlaying);
+        els.playBtnLabel.textContent = state.isPlaying ? 'PAUSE' : 'PLAY';
+      }
+
+      /* =========================================================================
+         9. WAVEFORM + BEAT GRID RENDERER & LIVE VU METER
+      ========================================================================= */
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = els.waveWrap.getBoundingClientRect();
+        els.waveCanvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        els.waveCanvas.height = Math.max(160, Math.floor(rect.height * dpr));
+        drawWaveform();
+      }
+
+      function drawWaveform() {
+        const canvas = els.waveCanvas;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = '#06080f';
+        ctx.fillRect(0, 0, w, h);
+
+        // Center zero line
+        ctx.strokeStyle = 'rgba(29, 41, 66, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        const buf = getActiveBuffer();
+        if (!buf) return;
+
+        // Draw waveform peaks
+        const data = buf.getChannelData(0);
+        const step = Math.ceil(data.length / w);
+        const mid = h / 2;
+        const isWarped = state.activeMode === 'warped';
+        ctx.fillStyle = isWarped ? '#00ff9d' : '#00f0ff';
+
+        for (let x = 0; x < w; x++) {
+          let min = 1, max = -1;
+          const start = x * step;
+          for (let j = 0; j < step; j++) {
+            const v = data[start + j];
+            if (v === undefined) break;
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+          const yTop = mid - max * mid * 0.88;
+          const yBot = mid - min * mid * 0.88;
+          ctx.fillRect(x, yTop, 1, Math.max(1, yBot - yTop));
+        }
+
+        // Draw Beat & Bar Grid Overlay
+        const dur = buf.duration;
+        if (els.chkBeatGrid.checked) {
+          const bpm = getActiveBpm();
+          const beatSec = 60 / bpm;
+          const offsetSec = getActiveDownbeatSec();
+          let beatIdx = 0;
+          ctx.font = `${9 * dpr}px "JetBrains Mono", monospace`;
+
+          for (let t = offsetSec; t < dur; t += beatSec) {
+            const x = (t / dur) * w;
+            const isBar = beatIdx % 4 === 0;
+            ctx.strokeStyle = isBar ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 0, 127, 0.22)';
+            ctx.lineWidth = (isBar ? 1.4 : 1) * dpr;
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+
+            if (isBar && (beatSec / dur) * w * 4 > 26 * dpr) {
+              ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+              ctx.fillText(`B${Math.floor(beatIdx / 4) + 1}`, x + 3 * dpr, 12 * dpr);
+            }
+            beatIdx++;
+          }
+        }
+
+        // Loop / Trim Selection Highlight
+        if (state.selStart !== null && state.selEnd !== null) {
+          const sx = (state.selStart / dur) * w;
+          const ex = (state.selEnd / dur) * w;
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.22)';
+          ctx.fillRect(sx, 0, ex - sx, h);
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.strokeRect(sx, 0, ex - sx, h);
+        }
+
+        // Playhead
+        const curT = getCurrentPlayTime();
+        const px = (curT / dur) * w;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 * dpr;
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 10 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, h);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      function drawVuBar(canvas, level01) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const segs = 20;
+        const segH = (h - segs * 2) / segs;
+        const lit = Math.round(level01 * segs);
+        for (let i = 0; i < segs; i++) {
+          const y = h - (i + 1) * (segH + 2);
+          ctx.fillStyle = i < lit
+            ? (i > 16 ? '#ff007f' : i > 12 ? '#ffb800' : '#00ff9d')
+            : '#111a2e';
+          ctx.fillRect(2, y, w - 4, segH);
+        }
+      }
+
+      function animLoop() {
+        if (state.isPlaying) {
+          els.timeCurrent.textContent = formatTime(getCurrentPlayTime());
+          drawWaveform();
+          if (state.analyserL && state.analyserR) {
+            const bL = new Float32Array(state.analyserL.fftSize);
+            const bR = new Float32Array(state.analyserR.fftSize);
+            state.analyserL.getFloatTimeDomainData(bL);
+            state.analyserR.getFloatTimeDomainData(bR);
+            let pL = 0, pR = 0;
+            for (let i = 0; i < bL.length; i++) {
+              if (Math.abs(bL[i]) > pL) pL = Math.abs(bL[i]);
+              if (Math.abs(bR[i]) > pR) pR = Math.abs(bR[i]);
+            }
+            const dbL = linToDb(pL), dbR = linToDb(pR);
+            drawVuBar(els.vuL, clamp((dbL + 54) / 54, 0, 1));
+            drawVuBar(els.vuR, clamp((dbR + 54) / 54, 0, 1));
+            const maxDb = Math.max(dbL, dbR);
+            els.vuPeakTxt.textContent = maxDb <= -80 ? '-∞' : `${maxDb.toFixed(0)}`;
+          }
+        } else {
+          drawVuBar(els.vuL, 0);
+          drawVuBar(els.vuR, 0);
+        }
+        requestAnimationFrame(animLoop);
+      }
+
+      /* =========================================================================
+         10. WAVEFORM MOUSE INTERACTIONS (SEEK & SELECTION)
+      ========================================================================= */
+      let isSelecting = false;
+      let selAnchorSec = 0;
+
+      function clientXToSec(clientX) {
+        const buf = getActiveBuffer();
+        if (!buf) return 0;
+        const rect = els.waveCanvas.getBoundingClientRect();
+        return clamp((clientX - rect.left) / rect.width, 0, 1) * buf.duration;
+      }
+
+      els.waveCanvas.addEventListener('mousedown', (e) => {
+        if (!getActiveBuffer()) return;
+        isSelecting = true;
+        selAnchorSec = clientXToSec(e.clientX);
+        state.selStart = null;
+        state.selEnd = null;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isSelecting) return;
+        const sec = clientXToSec(e.clientX);
+        if (Math.abs(sec - selAnchorSec) > 0.05) {
+          state.selStart = Math.min(selAnchorSec, sec);
+          state.selEnd = Math.max(selAnchorSec, sec);
+          els.selReadout.classList.remove('hidden');
+          els.selReadout.classList.add('flex');
+          els.selText.textContent = `${state.selStart.toFixed(2)}s – ${state.selEnd.toFixed(2)}s`;
+          els.btnTrimToLoop.disabled = false;
+          drawWaveform();
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (!isSelecting) return;
+        isSelecting = false;
+        if (state.selStart === null) {
+          const sec = clientXToSec(e.clientX);
+          const wasPlaying = state.isPlaying;
+          if (wasPlaying) stopPlayback(true);
+          state.playOffset = sec;
+          els.timeCurrent.textContent = formatTime(sec);
+          drawWaveform();
+          if (wasPlaying) startPlayback();
+        }
+      });
+
+      /* =========================================================================
+         11. WAV ENCODER & SAVE DIALOG (Ctrl+S / Cmd+S)
+      ========================================================================= */
+      function encodeWAV(buffer, bitDepth = 16, forceMono = false) {
+        const sr = buffer.sampleRate;
+        const nCh = forceMono ? 1 : buffer.numberOfChannels;
+        const len = buffer.length;
+        const bytesPerSample = bitDepth / 8;
+        const blockAlign = nCh * bytesPerSample;
+        const dataSize = len * blockAlign;
+        const out = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(out);
+
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, nCh, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitDepth, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        const chData = [];
+        if (forceMono && buffer.numberOfChannels > 1) {
+          const m = new Float32Array(len);
+          const c0 = buffer.getChannelData(0), c1 = buffer.getChannelData(1);
+          for (let i = 0; i < len; i++) m[i] = 0.5 * (c0[i] + c1[i]);
+          chData.push(m);
+        } else {
+          for (let c = 0; c < nCh; c++) chData.push(buffer.getChannelData(c));
+        }
+
+        let offset = 44;
+        for (let i = 0; i < len; i++) {
+          for (let c = 0; c < nCh; c++) {
+            const s = clamp(chData[c][i], -1, 1);
+            if (bitDepth === 16) {
+              view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+              offset += 2;
+            } else {
+              const v = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff);
+              view.setUint8(offset, v & 0xff);
+              view.setUint8(offset + 1, (v >> 8) & 0xff);
+              view.setUint8(offset + 2, (v >> 16) & 0xff);
+              offset += 3;
+            }
+          }
+        }
+        return new Blob([out], { type: 'audio/wav' });
+      }
+
+      function openSaveModal() {
+        if (!state.originalBuffer) {
+          setLog('Load an audio file before saving.');
+          return;
+        }
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const bpmTag = Math.round(state.targetBpm);
+        els.saveFilenameInput.value = `${yyyy}${mm}${dd}-${state.fileName}-${bpmTag}bpm`;
+
+        const needsAutoWarp = !state.warpedBuffer || Math.abs(state.warpedBpm - state.targetBpm) > 0.05;
+        els.saveAutoWarpHint.classList.toggle('hidden', !needsAutoWarp);
+
+        els.saveModal.classList.remove('hidden');
+        els.saveModal.classList.add('flex');
+        setTimeout(() => {
+          els.saveFilenameInput.focus();
+          els.saveFilenameInput.select();
+        }, 20);
+      }
+
+      function closeSaveModal() {
+        els.saveModal.classList.add('hidden');
+        els.saveModal.classList.remove('flex');
+      }
+
+      /* =========================================================================
+         12. EVENT LISTENERS & KEYBOARD SHORTCUTS
+      ========================================================================= */
+      const openFileDialog = () => els.fileInput.click();
+      els.btnUploadTop.addEventListener('click', openFileDialog);
+      els.btnUploadHero.addEventListener('click', openFileDialog);
+      els.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      els.btnLoadDemo.addEventListener('click', generateDemoGroove);
+      els.btnDemoHero.addEventListener('click', generateDemoGroove);
+
+      // Drag & Drop anywhere on window
+      let dragCount = 0;
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCount++;
+        els.globalDropOverlay.classList.remove('hidden');
+        els.globalDropOverlay.classList.add('flex');
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', () => {
+        dragCount--;
+        if (dragCount <= 0) {
+          dragCount = 0;
+          els.globalDropOverlay.classList.add('hidden');
+          els.globalDropOverlay.classList.remove('flex');
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCount = 0;
+        els.globalDropOverlay.classList.add('hidden');
+        els.globalDropOverlay.classList.remove('flex');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Primary Warp, Revert & Save
+      els.btnWarp.addEventListener('click', runWarpEngine);
+      els.btnRevert.addEventListener('click', revertToOriginal);
+      els.btnSaveTop.addEventListener('click', openSaveModal);
+      els.btnCloseSaveModal.addEventListener('click', closeSaveModal);
+      els.btnCancelSave.addEventListener('click', closeSaveModal);
+
+      els.saveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rawName = (els.saveFilenameInput.value || `${state.fileName}-${Math.round(state.targetBpm)}bpm`).trim().replace(/\.wav$/i, '');
+        const safeName = rawName.replace(/[<>:"/\\|?*]+/g, '_') || 'tempo-warp-2999';
+        const bitDepth = Number(els.saveBitDepth.value) || 16;
+// ... existing code ... -->
