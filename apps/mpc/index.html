@@ -1,0 +1,2767 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2999 BEAT MPC — Neural Drum Machine &amp; Sampler</title>
+  <!-- Google Fonts: Orbitron, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#06080f',
+            obsidian: '#0b0f1a',
+            rack: '#101624',
+            rackBorder: '#1d2942',
+            cyanNeon: '#00f0ff',
+            magentaNeon: '#ff007f',
+            violetNeon: '#a855f7',
+            emeraldNeon: '#00ff9d',
+            amberWarn: '#ffb800',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-void: #06080f;
+      --bg-obsidian: #0b0f1a;
+      --bg-rack: #101624;
+      --border-rack: #1d2942;
+      --cyan: #00f0ff;
+      --magenta: #ff007f;
+      --violet: #a855f7;
+      --emerald: #00ff9d;
+      --amber: #ffb800;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-void);
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        radial-gradient(circle at 12% 0%, rgba(0, 240, 255, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 0%, rgba(255, 0, 127, 0.08), transparent 42%);
+      background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Rack Panel */
+    .rack-panel {
+      background: linear-gradient(180deg, rgba(16, 22, 36, 0.93) 0%, rgba(11, 15, 26, 0.97) 100%);
+      border: 1px solid #1d2942;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .rack-panel:hover {
+      border-color: rgba(0, 240, 255, 0.32);
+    }
+
+    /* Keycap shortcut pill */
+    .kbd-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 0.08rem 0.36rem;
+      border-radius: 0.25rem;
+      background: rgba(6, 8, 15, 0.88);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      color: #94a3b8;
+      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+      letter-spacing: 0.02em;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #0b1120;
+      height: 5px;
+      border-radius: 999px;
+      border: 1px solid #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #00f0ff;
+      border: 2px solid #06080f;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.8);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].cyber-slider.magenta::-webkit-slider-thumb {
+      background: #ff007f;
+      box-shadow: 0 0 10px rgba(255, 0, 127, 0.85);
+    }
+    input[type="range"].cyber-slider.violet::-webkit-slider-thumb {
+      background: #a855f7;
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.85);
+    }
+    input[type="range"].cyber-slider.emerald::-webkit-slider-thumb {
+      background: #00ff9d;
+      box-shadow: 0 0 10px rgba(0, 255, 157, 0.85);
+    }
+    input[type="range"].cyber-slider.amber::-webkit-slider-thumb {
+      background: #ffb800;
+      box-shadow: 0 0 10px rgba(255, 184, 0, 0.85);
+    }
+
+    /* MPC Pad Styling */
+    .mpc-pad {
+      position: relative;
+      background: linear-gradient(155deg, #141c2e 0%, #0b101d 100%);
+      border: 1.5px solid #243352;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.06s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mpc-pad:hover {
+      border-color: rgba(0, 240, 255, 0.5);
+    }
+    .mpc-pad.selected {
+      border-color: var(--pad-accent, #00f0ff);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--pad-accent, #00f0ff) 35%, transparent), inset 0 0 12px color-mix(in srgb, var(--pad-accent, #00f0ff) 14%, transparent);
+    }
+    .mpc-pad.triggered {
+      transform: scale(0.965);
+      background: linear-gradient(155deg, color-mix(in srgb, var(--pad-accent, #00f0ff) 32%, #141c2e) 0%, #0e1628 100%);
+      border-color: #ffffff;
+      box-shadow: 0 0 26px var(--pad-accent, #00f0ff), inset 0 0 18px color-mix(in srgb, var(--pad-accent, #00f0ff) 45%, transparent);
+    }
+    .mpc-pad.drag-over {
+      border-color: #00ff9d !important;
+      border-style: dashed !important;
+      background: rgba(0, 255, 157, 0.15) !important;
+      box-shadow: 0 0 22px rgba(0, 255, 157, 0.45) !important;
+    }
+
+    /* Bottom-left [L] Sample Load Square inside each Pad */
+    .pad-load-btn {
+      position: absolute;
+      left: 6px;
+      bottom: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: rgba(6, 8, 15, 0.88);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      color: #00f0ff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      transition: all 0.15s ease;
+    }
+    .pad-load-btn:hover {
+      background: #00f0ff;
+      color: #06080f;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.85);
+      transform: scale(1.1);
+    }
+    .pad-load-btn.has-custom {
+      border-color: #ff007f;
+      color: #ff007f;
+      background: rgba(255, 0, 127, 0.14);
+    }
+    .pad-load-btn.has-custom:hover {
+      background: #ff007f;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 0, 127, 0.85);
+    }
+
+    /* Sequencer Step Cell */
+    .seq-cell {
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid #1b2640;
+      background: #090e1a;
+      cursor: pointer;
+      transition: background 0.08s ease, border-color 0.08s ease, transform 0.06s ease, box-shadow 0.08s ease;
+    }
+    .seq-cell.beat-alt {
+      background: #0d1424;
+    }
+    .seq-cell:hover {
+      border-color: rgba(0, 240, 255, 0.55);
+    }
+    .seq-cell.on-normal {
+      background: color-mix(in srgb, var(--row-color, #00f0ff) 78%, #06080f);
+      border-color: var(--row-color, #00f0ff);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--row-color, #00f0ff) 45%, transparent);
+    }
+    .seq-cell.on-accent {
+      background: var(--row-color, #00f0ff);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px var(--row-color, #00f0ff);
+    }
+    .seq-cell.on-ghost {
+      background: color-mix(in srgb, var(--row-color, #00f0ff) 32%, #06080f);
+      border-color: color-mix(in srgb, var(--row-color, #00f0ff) 60%, #1d2942);
+    }
+    .seq-cell.playhead-col {
+      outline: 1.5px solid rgba(255, 255, 255, 0.72);
+      outline-offset: -1px;
+      filter: brightness(1.28);
+    }
+
+    /* Glowing Play / Action Buttons */
+    .btn-neon-play {
+      background: linear-gradient(135deg, #00f0ff 0%, #0099ff 55%, #00ff9d 100%);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      transition: all 0.18s ease;
+    }
+    .btn-neon-play:hover {
+      box-shadow: 0 0 28px rgba(0, 240, 255, 0.75);
+      transform: translateY(-1px);
+    }
+    .btn-neon-play.playing {
+      background: linear-gradient(135deg, #ff007f 0%, #a855f7 100%);
+      box-shadow: 0 0 24px rgba(255, 0, 127, 0.6);
+      color: #ffffff;
+    }
+
+    /* Custom Floating Hover-Tip */
+    #cyberTooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      max-width: 280px;
+      background: rgba(7, 10, 18, 0.96);
+      border: 1px solid rgba(0, 240, 255, 0.55);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 16px rgba(0, 240, 255, 0.18);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #06080f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1d2942;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00f0ff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-200 selection:bg-cyanNeon/30 selection:text-cyanNeon">
+
+  <!-- Hidden Sample File Input (Triggered ONLY via Pad [L] button or Viewer Load button) -->
+  <input id="padFileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" class="hidden" />
+  <!-- Hidden Custom Pattern JSON Input (Triggered from Beat Preset Menu) -->
+  <input id="patternFileInput" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- TOP COMMAND HEADER -->
+  <header class="sticky top-0 z-30 border-b border-rackBorder bg-obsidian/92 backdrop-blur-md">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyanNeon/20 to-magentaNeon/25 border border-cyanNeon/50 shadow-[0_0_16px_rgba(0,240,255,0.25)]">
+          <div class="grid grid-cols-2 gap-1">
+            <span class="w-2 h-2 rounded-[2px] bg-cyanNeon"></span>
+            <span class="w-2 h-2 rounded-[2px] bg-magentaNeon"></span>
+            <span class="w-2 h-2 rounded-[2px] bg-violetNeon"></span>
+            <span class="w-2 h-2 rounded-[2px] bg-emeraldNeon"></span>
+          </div>
+          <span id="clockLed" class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-slate-600 transition-colors"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-orbitron text-base sm:text-lg font-extrabold tracking-wider text-white">
+              <span class="text-cyanNeon">2999</span> BEAT <span class="text-magentaNeon">MPC</span>
+            </h1>
+            <span class="hidden md:inline-block rounded-md bg-magentaNeon/15 border border-magentaNeon/40 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-pink-200 tracking-widest">
+              16-PAD SAMPLER
+            </span>
+          </div>
+          <p class="font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">Neural Beat &amp; Slice Workstation</p>
+        </div>
+      </div>
+
+      <!-- Transport + Tempo + Beat Preset Bar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Play / Stop Loop -->
+        <button id="btnPlayLoop" data-tip="Start or stop the 16-step beat loop." data-hotkey="Space" class="btn-neon-play flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-orbitron font-bold tracking-wider text-void min-w-[122px] justify-center">
+          <svg id="iconLoopPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="iconLoopStop" class="hidden w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+          <span id="playLoopLabel">PLAY LOOP</span>
+        </button>
+
+        <!-- Live Overdub Record -->
+        <button id="btnRec" data-tip="Overdub Mode: While the loop plays, tap pads or keyboard keys to record hits directly into the 16-layer grid." data-hotkey="R" class="flex items-center gap-1.5 rounded-lg bg-void hover:bg-slate-800 border border-rackBorder px-2.5 py-2 font-mono text-xs font-semibold text-slate-300 transition">
+          <span id="recDot" class="h-2.5 w-2.5 rounded-full bg-slate-500"></span>
+          <span>REC</span>
+        </button>
+
+        <!-- BPM Control -->
+        <div class="flex items-center gap-2 rounded-lg bg-void border border-rackBorder px-2.5 py-1.5" data-tip="Adjust loop tempo in Beats Per Minute (45–200 BPM). Click TAP repeatedly to set BPM by feel.">
+          <span class="font-mono text-[10px] text-slate-400">BPM</span>
+          <input id="bpmInput" type="number" min="45" max="200" value="92" class="w-12 bg-transparent font-mono text-xs font-bold text-cyanNeon text-center outline-none border-b border-rackBorder focus:border-cyanNeon" />
+          <input id="bpmSlider" type="range" min="45" max="200" value="92" class="hidden sm:block w-20 cyber-slider" />
+          <button id="btnTapTempo" class="rounded bg-rack hover:bg-slate-800 border border-rackBorder px-1.5 py-0.5 font-mono text-[10px] text-slate-300 hover:text-cyanNeon transition">TAP</button>
+        </div>
+
+        <!-- Swing Control -->
+        <div class="hidden xl:flex items-center gap-2 rounded-lg bg-void border border-rackBorder px-2.5 py-1.5" data-tip="MPC Swing pushes off-beat 16th notes late for authentic 90s Hip-Hop, Trip-Hop, and Samba bounce.">
+          <span class="font-mono text-[10px] text-slate-400">SWING</span>
+          <input id="swingSlider" type="range" min="0" max="60" value="18" class="w-16 cyber-slider magenta" />
+          <span id="swingVal" class="font-mono text-[11px] text-magentaNeon w-8 text-right">18%</span>
+        </div>
+
+        <!-- Beat Genre Preset Selector -->
+        <div class="flex items-center gap-1 rounded-lg bg-void border border-cyanNeon/40 px-2 py-1" data-tip="Load an authentic 16-layer drum sequence, BPM, and swing setting for classic and modern genres.">
+          <button id="btnPrevPreset" class="px-1.5 py-0.5 text-slate-400 hover:text-cyanNeon font-mono text-xs" title="Previous Preset">◀</button>
+          <select id="presetSelect" class="bg-transparent font-mono text-xs font-semibold text-cyanNeon outline-none cursor-pointer pr-1">
+            <!-- Populated via JS -->
+          </select>
+          <button id="btnNextPreset" class="px-1.5 py-0.5 text-slate-400 hover:text-cyanNeon font-mono text-xs" title="Next Preset">▶</button>
+        </div>
+
+        <!-- Export WAV (Ctrl+S / Cmd+S) -->
+        <button id="btnExportTop" data-tip="Render your current MPC beat loop offline and download as a studio 16-bit or 24-bit WAV file." data-hotkey="Ctrl+S" class="flex items-center gap-2 rounded-lg bg-magentaNeon/15 hover:bg-magentaNeon/25 border border-magentaNeon/50 px-3 py-2 text-xs font-semibold text-pink-100 transition">
+          <svg class="w-3.5 h-3.5 text-magentaNeon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span class="hidden sm:inline">Save WAV</span>
+          <span class="kbd-pill">Ctrl+S</span>
+        </button>
+
+        <!-- Shortcuts Modal Trigger -->
+        <button id="btnShortcuts" data-tip="View keyboard triggers for all 16 pads and workstation shortcuts." data-hotkey="?" class="flex items-center justify-center rounded-lg bg-void hover:bg-slate-800 border border-rackBorder hover:border-cyanNeon/50 w-8 h-8 font-mono text-xs font-bold text-cyanNeon transition">
+          ?
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSTATION -->
+  <main class="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- UPPER DECK: 4x4 MPC PAD MATRIX (LEFT) + SAMPLE VIEWER & ENVELOPE SLICER (RIGHT) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- LEFT (5 cols): 4x4 MPC PAD BANK -->
+      <div class="xl:col-span-5 rack-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between border-b border-rackBorder pb-2.5 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]"></span>
+            <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">4×4 MPC PAD MATRIX</h2>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400">CLICK <b class="text-cyanNeon">[L]</b> TO LOAD SAMPLE</span>
+        </div>
+
+        <!-- 4x4 Grid (16 Pads) -->
+        <div id="mpcGrid" class="grid grid-cols-4 gap-2 sm:gap-2.5">
+          <!-- 16 Pads generated dynamically by JS -->
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-rackBorder/80 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
+          <span>KEYS: <span class="text-cyanNeon">1-4 / Q-R / A-F / Z-V</span></span>
+          <span>DROP AUDIO DIRECTLY ON ANY PAD</span>
+        </div>
+      </div>
+
+      <!-- RIGHT (7 cols): SAMPLE VIEWER, LEFT/RIGHT SLICER & ATTACK/RELEASE DECK -->
+      <div class="xl:col-span-7 rack-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between space-y-3">
+        <!-- Sample Viewer Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rackBorder pb-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="viewerPadDot" class="h-3 w-3 rounded-full bg-cyanNeon shadow-[0_0_10px_#00f0ff] shrink-0"></span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 id="viewerPadTitle" class="font-orbitron text-xs sm:text-sm font-bold tracking-wider text-white truncate">PAD 01 // KICK 808</h2>
+                <span id="viewerSourceBadge" class="rounded bg-void border border-rackBorder px-1.5 py-0.5 font-mono text-[10px] text-cyanNeon">SYNTH KIT</span>
+              </div>
+              <p id="viewerSampleMeta" class="font-mono text-[10px] text-slate-400 truncate">44.1 kHz • 0.55s • Drag Cyan (Left) &amp; Magenta (Right) handles to slice</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnViewerAudition" data-tip="Audition the currently selected pad (stops all other playing audio). Press again or hit P to stop." data-hotkey="P" class="flex items-center gap-1.5 rounded-lg bg-cyanNeon/15 hover:bg-cyanNeon/25 border border-cyanNeon/60 px-2.5 py-1.5 font-mono text-[11px] font-bold text-cyanNeon transition">
+              <span id="auditionBtnLabel">▶ AUDITION</span>
+              <span class="kbd-pill">P</span>
+            </button>
+            <div class="inline-flex items-center rounded-lg bg-void border border-rackBorder p-0.5">
+              <button id="btnZoomIn" data-tip="Zoom waveform tightly into the current Left/Right slice bars. Narrow the bars and click again to zoom in even deeper." data-hotkey="+" class="rounded-md px-2 py-1 font-mono text-[11px] font-bold text-cyanNeon hover:bg-cyanNeon/20 transition">
+                + IN
+              </button>
+              <button id="btnZoomOut" data-tip="Zoom all the way back out to view the entire waveform." data-hotkey="-" class="rounded-md px-2 py-1 font-mono text-[11px] font-bold text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition" disabled>
+                − FULL
+              </button>
+            </div>
+            <button id="btnViewerLoad" data-tip="Load a WAV, MP3, OGG, M4A, or FLAC audio file into this pad." class="rounded-lg bg-magentaNeon/15 hover:bg-magentaNeon/25 border border-magentaNeon/50 px-2.5 py-1.5 font-mono text-[11px] font-bold text-pink-200 transition">
+              [L] LOAD FILE
+            </button>
+            <button id="btnViewerReset" data-tip="Restore this pad back to its built-in synthesized drum sound and default slice." class="rounded-lg bg-void hover:bg-slate-800 border border-rackBorder px-2.5 py-1.5 font-mono text-[11px] text-slate-300 transition">
+              RESET
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Waveform + Left/Right Draggable Trim Handles + Envelope Overlay -->
+        <div class="grid grid-cols-1 lg:grid-cols-[1fr_62px] gap-2.5">
+          <div id="sliceCanvasWrap" class="relative h-[200px] sm:h-[224px] w-full rounded-xl bg-void border border-rackBorder overflow-hidden select-none" data-tip="Drag the LEFT Cyan handle to set Sample Start and the RIGHT Magenta handle to set Sample End. Use + IN to zoom into your slice or − FULL to zoom all the way out.">
+            <canvas id="sliceCanvas" class="w-full h-full block cursor-ew-resize"></canvas>
+
+            <!-- Floating Slice Readout Pills -->
+            <div class="pointer-events-none absolute bottom-2 left-2.5 flex items-center gap-2 font-mono text-[10px]">
+              <span class="rounded bg-obsidian/90 border border-cyanNeon/50 px-1.5 py-0.5 text-cyanNeon">IN: <b id="sliceStartReadout">0 ms</b></span>
+              <span class="rounded bg-obsidian/90 border border-magentaNeon/50 px-1.5 py-0.5 text-magentaNeon">OUT: <b id="sliceEndReadout">550 ms</b></span>
+              <span class="hidden sm:inline rounded bg-obsidian/90 border border-rackBorder px-1.5 py-0.5 text-slate-300">LEN: <b id="sliceLenReadout">550 ms</b></span>
+            </div>
+
+            <!-- Floating Zoom Level Pill -->
+            <div class="pointer-events-none absolute bottom-2 right-2.5 font-mono text-[10px]">
+              <span id="zoomLevelReadout" class="rounded bg-obsidian/90 border border-rackBorder px-1.5 py-0.5 text-slate-400">1.0×</span>
+            </div>
+          </div>
+
+          <!-- Compact Live Master VU Meter -->
+          <div class="hidden lg:flex flex-col items-center justify-between rounded-xl bg-void border border-rackBorder p-2" data-tip="Real-time stereo master output peak meter.">
+            <span class="font-mono text-[9px] text-slate-400">MASTER</span>
+            <div class="flex items-center gap-1.5 my-1">
+              <canvas id="vuL" width="14" height="155" class="rounded bg-obsidian border border-slate-800"></canvas>
+              <canvas id="vuR" width="14" height="155" class="rounded bg-obsidian border border-slate-800"></canvas>
+            </div>
+            <span id="vuPeakTxt" class="font-mono text-[9px] text-emeraldNeon">-∞</span>
+          </div>
+        </div>
+
+        <!-- Per-Pad Envelope (Attack / Release) & Sound Shaping Controls -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+          <!-- Attack -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5" data-tip="Fade-in attack ramp time for this pad's sample (0 to 500 ms). Smooths harsh clicks or creates swells.">
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="text-slate-400">ATTACK</span>
+              <span id="valAttack" class="text-amberWarn font-semibold">0 ms</span>
+            </div>
+            <input id="rngAttack" type="range" min="0" max="500" step="1" value="0" class="w-full cyber-slider amber" />
+          </div>
+
+          <!-- Release -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5" data-tip="Fade-out release tail duration at the end of this pad's slice (5 to 1500 ms).">
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="text-slate-400">RELEASE</span>
+              <span id="valRelease" class="text-emeraldNeon font-semibold">40 ms</span>
+            </div>
+            <input id="rngRelease" type="range" min="5" max="1500" step="5" value="40" class="w-full cyber-slider emerald" />
+          </div>
+
+          <!-- Pitch / Tune -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5" data-tip="Transpose sample pitch in semitones (-12 to +12 st). Double-click slider to reset to 0.">
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="text-slate-400">PITCH</span>
+              <span id="valPitch" class="text-cyanNeon font-semibold">0 st</span>
+            </div>
+            <input id="rngPitch" type="range" min="-12" max="12" step="1" value="0" class="w-full cyber-slider" />
+          </div>
+
+          <!-- Volume / Gain -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5" data-tip="Individual pad volume level in the mix (0% to 150%).">
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="text-slate-400">GAIN</span>
+              <span id="valGain" class="text-magentaNeon font-semibold">100%</span>
+            </div>
+            <input id="rngGain" type="range" min="0" max="150" step="1" value="100" class="w-full cyber-slider magenta" />
+          </div>
+
+          <!-- Pan -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5" data-tip="Stereo pan placement for this pad (Left to Center to Right).">
+            <div class="flex justify-between font-mono text-[10px] mb-1.5">
+              <span class="text-slate-400">PAN</span>
+              <span id="valPan" class="text-violetNeon font-semibold">C</span>
+            </div>
+            <input id="rngPan" type="range" min="-100" max="100" step="5" value="0" class="w-full cyber-slider violet" />
+          </div>
+
+          <!-- Reverse & Master Vol -->
+          <div class="rounded-xl bg-void/80 border border-rackBorder p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between font-mono text-[10px]">
+              <span class="text-slate-400">MODE</span>
+              <button id="btnReverse" data-tip="Play this pad's selected slice backwards." class="rounded px-1.5 py-0.5 border border-rackBorder bg-rack text-slate-400 hover:text-cyanNeon transition">REV</button>
+            </div>
+            <div class="flex items-center justify-between font-mono text-[10px] mt-1.5" data-tip="Global Master Output Volume.">
+              <span class="text-slate-500">MST</span>
+              <input id="masterVol" type="range" min="0" max="120" value="90" class="w-16 cyber-slider emerald" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER DECK: 16-LAYER STEP SEQUENCER MATRIX -->
+    <section class="rack-panel rounded-2xl p-3.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rackBorder pb-2.5 mb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="h-2.5 w-2.5 rounded-full bg-magentaNeon shadow-[0_0_8px_#ff007f]"></span>
+          <h2 class="font-orbitron text-xs font-bold tracking-wider text-white">16-LAYER MPC BEAT SEQUENCER</h2>
+          <span id="activePresetBadge" class="rounded-md bg-cyanNeon/10 border border-cyanNeon/40 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyanNeon">
+            90s Hip-Hop (Boom Bap)
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+          <span class="hidden md:inline text-slate-400">Click: Toggle • <b class="text-cyanNeon">Shift+Click</b>: Accent / Ghost</span>
+          <div class="rounded-lg bg-void border border-rackBorder px-2.5 py-1 text-slate-300">
+            STEP <span id="stepCounter" class="text-cyanNeon font-bold">01</span> / 16
+          </div>
+          <button id="btnSavePattern" data-tip="Save the current 16-layer × 16-step beat pattern, BPM, and swing as a reusable .json file." data-hotkey="Ctrl+Shift+S" class="rounded-lg bg-cyanNeon/15 hover:bg-cyanNeon/25 border border-cyanNeon/50 px-2.5 py-1 text-cyanNeon font-semibold transition">
+            SAVE PATTERN (.JSON)
+          </button>
+          <button id="btnClearPattern" data-tip="Clear all steps across all 16 layers to build a beat from scratch." class="rounded-lg bg-void hover:bg-slate-800 border border-rackBorder hover:border-magentaNeon/50 px-2.5 py-1 text-slate-300 hover:text-pink-200 transition">
+            CLEAR ALL
+          </button>
+          <button id="btnClearSelectedRow" data-tip="Clear steps only on the currently selected pad's layer." class="rounded-lg bg-void hover:bg-slate-800 border border-rackBorder px-2.5 py-1 text-slate-300 hover:text-cyanNeon transition">
+            CLEAR PAD ROW
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable 16-Layer Grid Wrapper -->
+      <div class="overflow-x-auto pb-1">
+        <div class="min-w-[780px] space-y-1">
+          <!-- Step Numbers Header Row -->
+          <div class="grid grid-cols-[190px_repeat(16,minmax(0,1fr))] gap-1 items-center px-1 pb-1 font-mono text-[10px] text-slate-500">
+            <div class="flex items-center justify-between pr-2">
+              <span>LAYER / PAD</span>
+              <span>M / S</span>
+            </div>
+            <div class="text-center text-cyanNeon font-bold">1</div>
+            <div class="text-center">2</div>
+            <div class="text-center">3</div>
+            <div class="text-center">4</div>
+            <div class="text-center text-cyanNeon font-bold">5</div>
+            <div class="text-center">6</div>
+            <div class="text-center">7</div>
+            <div class="text-center">8</div>
+            <div class="text-center text-cyanNeon font-bold">9</div>
+            <div class="text-center">10</div>
+            <div class="text-center">11</div>
+            <div class="text-center">12</div>
+            <div class="text-center text-cyanNeon font-bold">13</div>
+            <div class="text-center">14</div>
+            <div class="text-center">15</div>
+            <div class="text-center">16</div>
+          </div>
+
+          <!-- 16 Layer Rows Container -->
+          <div id="sequencerRows" class="space-y-1">
+            <!-- Generated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPACT STATUS / TELEMETRY LOG -->
+    <section class="rack-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 font-mono text-[11px]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-cyanNeon font-bold shrink-0">MPC LOG &gt;</span>
+        <span id="statusLog" class="text-slate-300 truncate">2999 BEAT MPC initialized with 16 studio drum buffers. Tap pads or press Space to play loop.</span>
+      </div>
+      <span class="hidden sm:inline text-[10px] text-slate-500 shrink-0">44.1 kHz STEREO ENGINE</span>
+    </section>
+  </main>
+
+  <!-- EXPORT WAV MODAL DIALOG (Ctrl+S / Cmd+S) -->
+  <div id="saveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-void/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-obsidian border border-cyanNeon/50 shadow-[0_0_45px_rgba(0,240,255,0.22)] p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-rackBorder pb-3">
+        <div>
+          <h3 class="font-orbitron text-sm font-bold tracking-wider text-white">EXPORT BEAT LOOP (.WAV)</h3>
+          <p class="font-mono text-[10px] text-slate-400 mt-0.5">PRESS ENTER TO SAVE • ESC TO CANCEL</p>
+        </div>
+        <button id="btnCloseSaveModal" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <form id="saveForm" class="space-y-4">
+        <div>
+          <label for="saveFilenameInput" class="block font-mono text-[11px] text-slate-300 mb-1.5">Output Filename</label>
+          <div class="flex items-stretch rounded-xl overflow-hidden border border-rackBorder focus-within:border-cyanNeon bg-void">
+            <input
+              id="saveFilenameInput"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="flex-1 bg-transparent px-3 py-2.5 font-mono text-xs text-white outline-none"
+            />
+            <span class="flex items-center px-3 bg-rack border-l border-rackBorder font-mono text-xs font-bold text-cyanNeon select-none">
+              .wav
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="saveBars" class="block font-mono text-[10px] text-slate-400 mb-1">Loop Length</label>
+            <select id="saveBars" class="w-full rounded-lg bg-void border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-200 outline-none">
+              <option value="1">1 Bar (16 steps)</option>
+              <option value="2" selected>2 Bars (32 steps)</option>
+              <option value="4">4 Bars (64 steps)</option>
+              <option value="8">8 Bars (128 steps)</option>
+            </select>
+          </div>
+          <div>
+            <label for="saveBitDepth" class="block font-mono text-[10px] text-slate-400 mb-1">PCM Bit Depth</label>
+            <select id="saveBitDepth" class="w-full rounded-lg bg-void border border-rackBorder px-2.5 py-2 font-mono text-xs text-slate-200 outline-none">
+              <option value="16" selected>16-bit PCM (Standard)</option>
+              <option value="24">24-bit PCM (Studio)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" id="btnCancelSave" class="rounded-lg bg-rack hover:bg-slate-800 border border-rackBorder px-4 py-2 font-mono text-xs text-slate-300 transition">
+            Cancel
+          </button>
+          <button type="submit" id="btnConfirmSave" class="rounded-lg bg-gradient-to-r from-cyanNeon to-blue-500 hover:brightness-110 px-5 py-2 font-orbitron text-xs font-bold text-void shadow-[0_0_18px_rgba(0,240,255,0.45)] transition">
+            SAVE .WAV ↵
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS MODAL (?) -->
+  <div id="shortcutsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-void/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-obsidian border border-cyanNeon/50 shadow-[0_0_45px_rgba(0,240,255,0.22)] p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-rackBorder pb-3">
+        <div>
+          <h3 class="font-orbitron text-sm font-bold tracking-wider text-white">2999 BEAT MPC // QUICK KEYS</h3>
+          <p class="font-mono text-[10px] text-slate-400 mt-0.5">PRESS ? OR ESC TO CLOSE</p>
+        </div>
+        <button id="btnCloseShortcuts" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Play / Stop Loop</span><span class="kbd-pill">Space</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Audition / Stop Pad</span><span class="kbd-pill">P</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Zoom In to Slice</span><span class="kbd-pill">+ / =</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Zoom Out Full Wave</span><span class="kbd-pill">-</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Export Beat WAV</span><span class="kbd-pill">Ctrl+S</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Save Pattern JSON</span><span class="kbd-pill">Ctrl+Shift+S</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Toggle Live REC</span><span class="kbd-pill">Shift+R</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Pad Row 2 (9–12)</span><span class="kbd-pill">Q W E R</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Pad Row 3 (5–8)</span><span class="kbd-pill">A S D F</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Pad Row 4 (1–4)</span><span class="kbd-pill">Z X C V</span></div>
+        <div class="flex justify-between rounded-lg bg-void border border-rackBorder px-3 py-2"><span class="text-slate-300">Load Pad Sample</span><span class="kbd-pill">Click [L]</span></div>
+      </div>
+      <p class="font-mono text-[10px] text-slate-400">Tip: Shift+Click any sequencer step to cycle Normal → Accent (bright) → Ghost (soft) velocity.</p>
+    </div>
+  </div>
+
+  <!-- SAVE PATTERN JSON MODAL DIALOG (Ctrl+Shift+S) -->
+  <div id="savePatternModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-void/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-obsidian border border-cyanNeon/50 shadow-[0_0_45px_rgba(0,240,255,0.22)] p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-rackBorder pb-3">
+        <div>
+          <h3 class="font-orbitron text-sm font-bold tracking-wider text-white">SAVE BEAT PATTERN (.JSON)</h3>
+          <p class="font-mono text-[10px] text-slate-400 mt-0.5">16-LAYER × 16-STEP GRID + BPM &amp; SWING • ENTER TO SAVE</p>
+        </div>
+        <button id="btnCloseSavePatternModal" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <form id="savePatternForm" class="space-y-4">
+        <div>
+          <label for="savePatternFilenameInput" class="block font-mono text-[11px] text-slate-300 mb-1.5">Pattern Filename</label>
+          <div class="flex items-stretch rounded-xl overflow-hidden border border-rackBorder focus-within:border-cyanNeon bg-void">
+            <input
+              id="savePatternFilenameInput"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="flex-1 bg-transparent px-3 py-2.5 font-mono text-xs text-white outline-none"
+            />
+            <span class="flex items-center px-3 bg-rack border-l border-rackBorder font-mono text-xs font-bold text-cyanNeon select-none">
+              .json
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" id="btnCancelSavePattern" class="rounded-lg bg-rack hover:bg-slate-800 border border-rackBorder px-4 py-2 font-mono text-xs text-slate-300 transition">
+            Cancel
+          </button>
+          <button type="submit" id="btnConfirmSavePattern" class="rounded-lg bg-gradient-to-r from-cyanNeon to-blue-500 hover:brightness-110 px-5 py-2 font-orbitron text-xs font-bold text-void shadow-[0_0_18px_rgba(0,240,255,0.45)] transition">
+            SAVE .JSON ↵
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CUSTOM FLOATING HOVER-TIP -->
+  <div id="cyberTooltip" class="hidden rounded-xl px-3 py-2 text-xs text-slate-200">
+    <div id="cyberTooltipText" class="leading-relaxed"></div>
+    <div id="cyberTooltipKey" class="hidden mt-1.5 pt-1.5 border-t border-rackBorder/80 flex items-center justify-between font-mono text-[10px] text-slate-400">
+      <span>QUICK KEY</span>
+      <span id="cyberTooltipKeyBadge" class="kbd-pill text-cyanNeon border-cyanNeon/60"></span>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION ENGINE -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         1. AUDIO CONTEXT & MASTER BUS
+      ========================================================================= */
+      const SR = 44100;
+      let audioCtx = null;
+      let masterGain = null;
+      let masterLimiter = null;
+      let analyserL = null;
+      let analyserR = null;
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.9;
+
+          masterLimiter = audioCtx.createDynamicsCompressor();
+          masterLimiter.threshold.value = -2.0;
+          masterLimiter.knee.value = 4.0;
+          masterLimiter.ratio.value = 12.0;
+          masterLimiter.attack.value = 0.002;
+          masterLimiter.release.value = 0.06;
+
+          const splitter = audioCtx.createChannelSplitter(2);
+          analyserL = audioCtx.createAnalyser();
+          analyserR = audioCtx.createAnalyser();
+          analyserL.fftSize = 256;
+          analyserR.fftSize = 256;
+
+          masterGain.connect(masterLimiter);
+          masterLimiter.connect(audioCtx.destination);
+          masterLimiter.connect(splitter);
+          splitter.connect(analyserL, 0);
+          splitter.connect(analyserR, 1);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const linToDb = (lin) => (lin <= 1e-6 ? -96 : 20 * Math.log10(lin));
+
+      /* =========================================================================
+         2. 16-PAD STUDIO DRUM KIT DEFINITION & PCM SYNTHESIZER
+            Classic MPC numbering:
+            Bottom row: Pads 1–4 (Z X C V)
+            Row 2:      Pads 5–8 (A S D F)
+            Row 3:      Pads 9–12 (Q W E R)
+            Top row:    Pads 13–16 (1 2 3 4)
+      ========================================================================= */
+      const PAD_SPECS = [
+        { id: 0,  num: '01', name: 'Kick 808',      short: 'KICK 808', key: 'Z', color: '#00f0ff', synth: 'kick808' },
+        { id: 1,  num: '02', name: 'Punch Kick',    short: 'KICK PUN', key: 'X', color: '#00f0ff', synth: 'kickPunch' },
+        { id: 2,  num: '03', name: 'Studio Snare',  short: 'SNARE',    key: 'C', color: '#ff007f', synth: 'snare' },
+        { id: 3,  num: '04', name: 'Rimshot',       short: 'RIMSHOT',  key: 'V', color: '#ff007f', synth: 'rim' },
+        { id: 4,  num: '05', name: 'Studio Clap',   short: 'CLAP',     key: 'A', color: '#ff007f', synth: 'clap' },
+        { id: 5,  num: '06', name: 'Finger Snap',   short: 'SNAP',     key: 'S', color: '#a855f7', synth: 'snap' },
+        { id: 6,  num: '07', name: 'Closed Hi-Hat', short: 'CH HAT',   key: 'D', color: '#ffb800', synth: 'chh' },
+        { id: 7,  num: '08', name: 'Open Hi-Hat',   short: 'OH HAT',   key: 'F', color: '#ffb800', synth: 'ohh' },
+        { id: 8,  num: '09', name: 'Crash Cymbal',  short: 'CRASH',    key: 'Q', color: '#ffb800', synth: 'crash' },
+        { id: 9,  num: '10', name: 'Ride Cymbal',   short: 'RIDE',     key: 'W', color: '#ffb800', synth: 'ride' },
+        { id: 10, num: '11', name: 'Shaker',        short: 'SHAKER',   key: 'E', color: '#00ff9d', synth: 'shaker' },
+        { id: 11, num: '12', name: 'Tambourine',    short: 'TAMB',     key: 'R', color: '#00ff9d', synth: 'tamb' },
+        { id: 12, num: '13', name: 'Low Tom',       short: 'LO TOM',   key: '1', color: '#a855f7', synth: 'tomLo' },
+        { id: 13, num: '14', name: 'Mid Tom',       short: 'MID TOM',  key: '2', color: '#a855f7', synth: 'tomMid' },
+        { id: 14, num: '15', name: 'Hi Conga',      short: 'CONGA',    key: '3', color: '#a855f7', synth: 'conga' },
+        { id: 15, num: '16', name: 'Cowbell 808',   short: 'COWBELL',  key: '4', color: '#00ff9d', synth: 'cowbell' },
+      ];
+
+      // Visual MPC 4x4 layout order (Top row 13..16 down to Bottom row 1..4)
+      const MPC_VISUAL_ORDER = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
+
+      // Pure deterministic Float32Array drum generator (zero external URLs, instant offline buffers)
+      function synthesizeDrumPCM(type) {
+        const durations = {
+          kick808: 0.62, kickPunch: 0.34, snare: 0.30, rim: 0.14,
+          clap: 0.34, snap: 0.18, chh: 0.085, ohh: 0.38,
+          crash: 1.25, ride: 0.78, shaker: 0.14, tamb: 0.24,
+          tomLo: 0.38, tomMid: 0.32, conga: 0.26, cowbell: 0.28
+        };
+        const dur = durations[type] || 0.3;
+        const len = Math.floor(SR * dur);
+        const L = new Float32Array(len);
+        const R = new Float32Array(len);
+
+        // Simple seeded PRNG so kits stay punchy & consistent
+        let seed = 1337 + type.split('').reduce((a, c) => a + c.charCodeAt(0) * 31, 0);
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed / 1073741823.5) - 1;
+        };
+
+        // Metallic square wave bank helper for hi-hats / cymbals
+        const metalFreqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.2];
+        const metalAt = (t, mul = 1) => {
+          let s = 0;
+          for (let k = 0; k < metalFreqs.length; k++) {
+            s += Math.sin(2 * Math.PI * metalFreqs[k] * mul * t) >= 0 ? 1 : -1;
+          }
+          return s / metalFreqs.length;
+        };
+
+        let phase = 0;
+        let hpPrevIn = 0, hpPrevOut = 0;
+        let bp1 = 0, bp2 = 0;
+
+        for (let i = 0; i < len; i++) {
+          const t = i / SR;
+          let sL = 0, sR = 0;
+
+          if (type === 'kick808') {
+            const f = 43 + 125 * Math.exp(-t * 34);
+            phase += (2 * Math.PI * f) / SR;
+            const env = Math.exp(-t * 5.2) * (1 - Math.exp(-t * 600));
+            const click = Math.exp(-t * 240) * Math.sin(2 * Math.PI * 1600 * t) * 0.28;
+            const body = Math.tanh((Math.sin(phase) * 1.45 + click) * env);
+            sL = sR = body * 0.94;
+          } else if (type === 'kickPunch') {
+            const f = 54 + 165 * Math.exp(-t * 48);
+            phase += (2 * Math.PI * f) / SR;
+            const env = Math.exp(-t * 11.5);
+            const beater = (rand() * 0.5 + Math.sin(2 * Math.PI * 2400 * t) * 0.5) * Math.exp(-t * 180) * 0.42;
+            const body = Math.tanh((Math.sin(phase) * 1.3 + beater) * env);
+            sL = sR = body * 0.92;
+          } else if (type === 'snare') {
+            const f = 175 + 85 * Math.exp(-t * 45);
+            phase += (2 * Math.PI * f) / SR;
+            const tone = Math.sin(phase) * Math.exp(-t * 22) * 0.58;
+            const n = rand();
+            // 1-pole highpass for snare wires
+            const hp = 0.78 * (hpPrevOut + n - hpPrevIn);
+            hpPrevIn = n; hpPrevOut = hp;
+            const wires = hp * Math.exp(-t * 14.5) * 0.85;
+            sL = Math.tanh(tone + wires * 0.95) * 0.88;
+            sR = Math.tanh(tone + wires * 1.05) * 0.88;
+          } else if (type === 'rim') {
+            const env = Math.exp(-t * 46);
+            const wood = (Math.sin(2 * Math.PI * 840 * t) * 0.55 + Math.sin(2 * Math.PI * 1690 * t) * 0.45) * env;
+            const click = rand() * Math.exp(-t * 180) * 0.4;
+            sL = sR = Math.tanh((wood + click) * 1.35) * 0.85;
+          } else if (type === 'clap') {
+            // 3 micro-flammed hand bursts + diffuse tail
+            const burst =
+              (t < 0.011 ? Math.exp(-t * 260) : 0) +
+              (t >= 0.011 && t < 0.022 ? Math.exp(-(t - 0.011) * 260) : 0) +
+              (t >= 0.022 && t < 0.034 ? Math.exp(-(t - 0.022) * 240) : 0) +
+              (t >= 0.030 ? Math.exp(-(t - 0.030) * 16) * 0.78 : 0);
+            const n = rand();
+            bp1 += 0.24 * (n - bp1);
+            bp2 += 0.07 * (bp1 - bp2);
+            const band = (bp1 - bp2) * 2.8;
+            sL = Math.tanh(band * burst * 1.35) * 0.88;
+            sR = Math.tanh((band + rand() * 0.15) * burst * 1.35) * 0.88;
+          } else if (type === 'snap') {
+            // Crisp dual-impulse finger snap
+            const e1 = Math.exp(-t * 160);
+            const e2 = t > 0.008 ? Math.exp(-(t - 0.008) * 62) : 0;
+            const n = rand();
+            bp1 += 0.34 * (n - bp1);
+            bp2 += 0.18 * (bp1 - bp2);
+            const snapBand = (bp1 - bp2) * 3.2;
+            const ping = Math.sin(2 * Math.PI * 2450 * t) * e2 * 0.55 + Math.sin(2 * Math.PI * 3650 * t) * e1 * 0.35;
+            sL = sR = Math.tanh((snapBand * (e1 + e2 * 0.85) + ping) * 1.2) * 0.85;
+          } else if (type === 'chh') {
+            const m = metalAt(t, 3.2) * 0.55 + rand() * 0.65;
+            const hp = 0.86 * (hpPrevOut + m - hpPrevIn);
+            hpPrevIn = m; hpPrevOut = hp;
+            const env = Math.exp(-t * 58);
+            sL = sR = hp * env * 0.68;
+          } else if (type === 'ohh') {
+            const m = metalAt(t, 3.0) * 0.55 + rand() * 0.65;
+            const hp = 0.85 * (hpPrevOut + m - hpPrevIn);
+            hpPrevIn = m; hpPrevOut = hp;
+            const env = Math.exp(-t * 9.5) * (1 - Math.exp(-t * 500));
+            sL = hp * env * 0.62;
+            sR = (hp * 0.92 + rand() * 0.12) * env * 0.62;
+          } else if (type === 'crash') {
+            const m = metalAt(t, 2.35) * 0.45 + metalAt(t, 3.7) * 0.3 + rand() * 0.7;
+            const hp = 0.84 * (hpPrevOut + m - hpPrevIn);
+            hpPrevIn = m; hpPrevOut = hp;
+            const env = Math.exp(-t * 2.8) * (1 - Math.exp(-t * 160));
+            const stereoSpread = Math.sin(2 * Math.PI * 4.2 * t) * 0.12;
+            sL = hp * env * (0.58 + stereoSpread);
+            sR = hp * env * (0.58 - stereoSpread);
+          } else if (type === 'ride') {
+            const bell = (Math.sin(2 * Math.PI * 2780 * t) * 0.38 + Math.sin(2 * Math.PI * 4120 * t) * 0.28) * Math.exp(-t * 7.5);
+            const m = metalAt(t, 3.45) * 0.5 + rand() * 0.45;
+            const hp = 0.88 * (hpPrevOut + m - hpPrevIn);
+            hpPrevIn = m; hpPrevOut = hp;
+            const wash = hp * Math.exp(-t * 4.6) * 0.42;
+            sL = (bell + wash) * 0.72;
+            sR = (bell * 0.94 + wash * 1.06) * 0.72;
+          } else if (type === 'shaker') {
+            // Soft attack, grainy high-frequency decay
+            const n = rand();
+            const hp = 0.82 * (hpPrevOut + n - hpPrevIn);
+            hpPrevIn = n; hpPrevOut = hp;
+            const env = Math.pow(Math.sin(Math.PI * clamp(t / dur, 0, 1)), 1.4) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 75 * t));
+            sL = hp * env * 0.66;
+            sR = (hp * 0.9 + rand() * 0.1) * env * 0.66;
+          } else if (type === 'tamb') {
+            const m = metalAt(t, 4.4) * 0.45 + rand() * 0.6;
+            const hp = 0.89 * (hpPrevOut + m - hpPrevIn);
+            hpPrevIn = m; hpPrevOut = hp;
+            const flutter = 0.7 + 0.3 * Math.abs(Math.sin(2 * Math.PI * 28 * t));
+            const env = Math.exp(-t * 14) * flutter;
+            sL = hp * env * 0.68;
+            sR = hp * env * 0.62;
+          } else if (type === 'tomLo') {
+            const f = 76 + 74 * Math.exp(-t * 19);
+            phase += (2 * Math.PI * f) / SR;
+            const env = Math.exp(-t * 8.5);
+            sL = sR = Math.tanh((Math.sin(phase) * 1.2 + rand() * Math.exp(-t * 150) * 0.25) * env) * 0.88;
+          } else if (type === 'tomMid') {
+            const f = 118 + 92 * Math.exp(-t * 22);
+            phase += (2 * Math.PI * f) / SR;
+            const env = Math.exp(-t * 10.2);
+            sL = sR = Math.tanh((Math.sin(phase) * 1.18 + rand() * Math.exp(-t * 160) * 0.25) * env) * 0.86;
+          } else if (type === 'conga') {
+            const f = 192 + 125 * Math.exp(-t * 36);
+            phase += (2 * Math.PI * f) / SR;
+            const env = Math.exp(-t * 14);
+            const slap = rand() * Math.exp(-t * 120) * 0.32;
+            sL = sR = Math.tanh((Math.sin(phase) + Math.sin(phase * 2.02) * 0.2 + slap) * env) * 0.85;
+          } else if (type === 'cowbell') {
+            const sq1 = Math.sin(2 * Math.PI * 545 * t) >= 0 ? 1 : -1;
+            const sq2 = Math.sin(2 * Math.PI * 812 * t) >= 0 ? 1 : -1;
+            const raw = (sq1 + sq2) * 0.5;
+            bp1 += 0.22 * (raw - bp1);
+            bp2 += 0.08 * (bp1 - bp2);
+            const env = Math.exp(-t * 14) * 0.85 + Math.exp(-t * 85) * 0.45;
+            sL = sR = Math.tanh((bp1 - bp2) * 2.6 * env) * 0.78;
+          }
+
+          L[i] = clamp(sL, -0.98, 0.98);
+          R[i] = clamp(sR, -0.98, 0.98);
+        }
+
+        return { sampleRate: SR, length: len, duration: dur, left: L, right: R };
+      }
+
+      function pcmToAudioBuffer(ctx, pcm) {
+        const buf = ctx.createBuffer(2, pcm.length, pcm.sampleRate);
+        buf.copyToChannel(pcm.left, 0);
+        buf.copyToChannel(pcm.right, 1);
+        return buf;
+      }
+
+      /* =========================================================================
+         3. BEAT PRESETS LIBRARY (Tango, Samba, 90s Hip-Hop, Modern Hip-Hop,
+            Modern Trap, Trip-Hop, Downtempo, Bossa Nova, House, DnB, Reggaeton)
+         Each row string is 16 chars: '.' = off, 'x' = normal, 'X' = accent, 'o' = ghost
+      ========================================================================= */
+      function parsePatternMap(map) {
+        // Returns 16 x 16 array of 0 (off), 1 (normal), 2 (accent), 3 (ghost)
+        const grid = Array.from({ length: 16 }, () => new Uint8Array(16));
+        for (const [padIdxStr, str] of Object.entries(map)) {
+          const r = Number(padIdxStr);
+          const clean = str.replace(/\s+/g, '');
+          for (let c = 0; c < 16 && c < clean.length; c++) {
+            const ch = clean[c];
+            grid[r][c] = ch === 'X' ? 2 : ch === 'x' ? 1 : ch === 'o' ? 3 : 0;
+          }
+        }
+        return grid;
+      }
+
+      const BEAT_PRESETS = [
+        {
+          id: 'hiphop-90s',
+          name: '90s Hip-Hop (Boom Bap)',
+          bpm: 90,
+          swing: 26,
+          pattern: parsePatternMap({
+            0: 'X... .... ..X. ....', // Kick 808
+            1: 'X... .... ..x. .o..', // Punch Kick
+            2: '.... X... .... X...', // Snare
+            3: '.... .... ...o ....', // Rimshot ghost
+            6: 'x.o. x.o. x.o. x.o.', // Swung Closed Hat
+            7: '.... .... .... ..x.', // Open Hat lift
+            10:'..o. ..o. ..o. ..o.', // Shaker pocket
+          })
+        },
+        {
+          id: 'hiphop-modern',
+          name: 'Modern Hip-Hop',
+          bpm: 98,
+          swing: 10,
+          pattern: parsePatternMap({
+            0: 'X... ..x. ..X. ....', // Deep 808 bounce
+            2: '.... X... .... X...', // Crisp snare
+            4: '.... x... .... x...', // Layered clap
+            5: '.... .... ..x. ....', // Finger snap accent
+            6: 'x.x. x.xx x.x. x.x.', // Syncopated hats
+            7: '..x. .... .... ..o.', // Open hat pocket
+            15:'.... ..o. .... ...o', // Subtle cowbell
+          })
+        },
+        {
+          id: 'trap-modern',
+          name: 'Modern Trap',
+          bpm: 142,
+          swing: 4,
+          pattern: parsePatternMap({
+            0: 'X..x ..x. ..X. ..x.', // Rolling 808 kick
+            2: '.... .... X... ....', // Half-time snare on 3
+            4: '.... .... X... ....', // Layered clap on 3
+            5: '.... x... .... ..x.', // Finger snaps
+            6: 'xxxx x.xx xxxx xxxX', // Rapid trap hi-hat rolls
+            7: '.... ..x. .... ....', // Open hat
+            8: 'X... .... .... ....', // Crash on 1
+            15:'..o. .... ..o. ....', // 808 Cowbell bounce
+          })
+        },
+        {
+          id: 'triphop',
+          name: 'Trip-Hop (Bristol Dark)',
+          bpm: 78,
+          swing: 22,
+          pattern: parsePatternMap({
+            0: 'X... .... .x.. ....', // Heavy brooding kick
+            2: '.... X... .... X..o', // Dusty snare + ghost
+            3: '..o. .... .... ..x.', // Rimshot
+            5: '.... x... .... ....', // Moody finger snap
+            6: 'x..o x.o. x..o x.o.', // Lazy swung hats
+            9: 'x... .... x... ....', // Dark ride pulse
+            10:'..x. ..o. ..x. ..o.', // Shaker texture
+          })
+        },
+        {
+          id: 'downtempo',
+          name: 'Downtempo Chill',
+          bpm: 86,
+          swing: 16,
+          pattern: parsePatternMap({
+            1: 'X... ..o. ..X. ....', // Warm punch kick
+            3: '.... X... .... X...', // Woody rimshot
+            5: '.... x... ..o. x...', // Finger snaps
+            6: 'x.o. x.o. x.o. x.o.', // Soft hats
+            10:'xoxo xoxo xoxo xoxo', // Flowing shaker
+            11:'.... .... x... ....', // Tambourine sparkle
+            14:'..o. .... ...x ..o.', // Conga groove
+          })
+        },
+        {
+          id: 'tango',
+          name: 'Classic Tango (Habanera)',
+          bpm: 118,
+          swing: 0,
+          pattern: parsePatternMap({
+            1: 'X..x ..X. X... X...', // Classic Tango marcato / habanera
+            2: '...o ..x. .... X...', // Snare accent on 4
+            3: 'x..x ..x. x.x. ....', // Sharp tango rim clicks
+            6: 'x... x... x... x...', // Strict quarter pulse
+            10:'x.o. x.o. x.o. x.o.', // Subtle cabasa/shaker
+            12:'.... .... ..x. ....', // Low tom pickup
+            14:'...x .... .... ..x.', // Conga flourish
+          })
+        },
+        {
+          id: 'samba',
+          name: 'Brazilian Samba',
+          bpm: 106,
+          swing: 12,
+          pattern: parsePatternMap({
+            1: 'o... X... o... X...', // Surdo low pulse (accent 2 & 4)
+            12:'X... .... X... ....', // Surdo high/low interplay
+            3: 'x..x ..x. ..x. x...', // Tamborim Partido Alto
+            10:'Xoxx Xoxx Xoxx Xoxx', // Chocalho / Shaker 16ths
+            11:'x.o. x.o. x.o. x.o.', // Pandeiro / Tambourine
+            14:'..x. .x.. ..x. .x.x', // Conga / Repinique
+            15:'x..x .x.. x..x ..x.', // Agogo / Cowbell pattern
+          })
+        },
+        {
+          id: 'bossa',
+          name: 'Bossa Nova',
+          bpm: 124,
+          swing: 6,
+          pattern: parsePatternMap({
+            1: 'X..x X..x X..x X..x', // Classic Bossa bass drum
+            3: 'X..x ..x. ..x. x...', // Clave rimshot
+            6: 'x.x. x.x. x.x. x.x.', // Light hi-hat
+            9: 'x.o. x.o. x.o. x.o.', // Jazz ride
+            10:'xoxx xoxx xoxx xoxx', // Cabasa shaker
+          })
+        },
+        {
+          id: 'house',
+          name: 'Deep House (4-on-Floor)',
+          bpm: 124,
+          swing: 14,
+          pattern: parsePatternMap({
+            1: 'X... X... X... X...', // Four on the floor
+            4: '.... X... .... X...', // Clap on 2 & 4
+            6: 'o.o. o.o. o.o. o.o.', // Subtle closed hats
+            7: '..X. ..X. ..X. ..X.', // Off-beat open hats
+            10:'xoxo xoxo xoxo xoxo', // Driving shaker
+            11:'.... x... .... x...', // Tambourine lift
+            14:'...o ..x. ...o ....', // Syncopated conga
+          })
+        },
+        {
+          id: 'tech-house',
+          name: 'Tech House',
+          bpm: 128,
+          swing: 16,
+          pattern: parsePatternMap({
+            1: 'X... X... X... X...', // Punchy club 4-on-floor
+            0: 'x... .... ..o. ....', // Sub weight layer
+            4: '.... X... .... X...', // Crisp clap on 2 & 4
+            3: '..o. ...x ..o. ...o', // Minimal rim groove
+            6: 'o.xo o.xo o.xo o.xx', // Swung rolling hats
+            7: '..X. ..X. ..X. ..X.', // Driving off-beat open hat
+            10:'..x. ..x. ..x. ..x.', // Off-beat shaker push
+            14:'...x ..o. .... .x..', // Syncopated conga hook
+          })
+        },
+        {
+          id: 'trance',
+          name: 'Trance (Uplifting 138)',
+          bpm: 138,
+          swing: 0,
+          pattern: parsePatternMap({
+            1: 'X... X... X... X...', // Relentless 138 four-on-floor
+            2: '.... x... .... x...', // Tight snare layer
+            4: '.... X... .... X...', // Euphoric clap on 2 & 4
+            6: 'xoxx xoxx xoxx xoxx', // Galloping 16th closed hats
+            7: '..X. ..X. ..X. ..X.', // Classic trance off-beat open hat
+            8: 'X... .... .... ....', // Bar-1 crash wash
+            9: '..o. ..o. ..o. ..o.', // Shimmering ride pulse
+            10:'xxxx xxxx xxxx xxxx', // High-energy 16th shaker
+          })
+        },
+        {
+          id: 'future-garage',
+          name: 'Future Garage (2-Step)',
+          bpm: 130,
+          swing: 32,
+          pattern: parsePatternMap({
+            0: 'X... .... ..X. ....', // Deep 2-step kick
+            1: 'X... ..o. ..x. ....', // Ghosted punch kick
+            2: '.... X... .... X...', // Crisp garage snare
+            3: '.... ...o ..o. ....', // Shuffling ghost rimshots
+            5: '.... x... .... x...', // Layered finger snap
+            6: 'x.o. x.ox x.o. x.ox', // Heavy swung 2-step hats
+            7: '..x. .... .... ..o.', // Airy open hat
+            10:'.o.x .o.x .o.x .o.x', // Swung garage shaker
+          })
+        },
+        {
+          id: 'uk-drill',
+          name: 'UK Drill',
+          bpm: 142,
+          swing: 6,
+          pattern: parsePatternMap({
+            0: 'X... ..x. .... ..x.', // Bouncy sliding 808 spots
+            2: '.... .... X... ..x.', // Classic drill snare on 3 + bounce
+            3: '.... .... .... ...o', // Rim pickup
+            5: '.... x... .... ....', // Crisp snap accent
+            6: 'x..x ..x. x..x .xx.', // Iconic stuttering drill hi-hat cadence
+            7: '.... ..x. .... ....', // Open hat accent
+            15:'..o. .... ...o ....', // Dark cowbell accent
+          })
+        },
+        {
+          id: 'lofi-hiphop',
+          name: 'Lo-Fi Hip-Hop (Dusty)',
+          bpm: 76,
+          swing: 34,
+          pattern: parsePatternMap({
+            1: 'X... ...o ..X. ....', // Lazy swung kick
+            2: '.... X... .... X...', // Warm dusty snare
+            3: '.... x... ..o. x...', // Woody rim layer
+            5: '.... .... .... ..o.', // Soft finger snap
+            6: 'x.o. x.o. x.o. x.o.', // Relaxed swung hats
+            10:'o.o. o.o. o.o. o.o.', // Subtle vinyl-style shaker
+          })
+        },
+        {
+          id: 'synthwave',
+          name: 'Synthwave / 80s Electro',
+          bpm: 112,
+          swing: 0,
+          pattern: parsePatternMap({
+            1: 'X... ..x. X... ....', // Driving 80s kick
+            2: '.... X... .... X...', // Big gated-style snare
+            4: '.... X... .... X...', // 80s clap stack
+            6: 'x.x. x.x. x.x. x.x.', // Steady 8th hi-hat
+            7: '.... .... .... ..X.', // Open hat turnaround
+            12:'.... .... .... ..x.', // Low tom fill
+            13:'.... .... .... .x..', // Mid tom fill
+            15:'..x. ..x. ..x. ..x.', // Retro 808 cowbell
+          })
+        },
+        {
+          id: 'afrobeats',
+          name: 'Afrobeats / Amapiano',
+          bpm: 114,
+          swing: 14,
+          pattern: parsePatternMap({
+            0: 'X... .... X... ..o.', // Warm log-style kick
+            1: 'X... ..x. X... ....', // Punchy pulse
+            3: '...X ..X. ..o. X..x', // Signature Afrobeats rim clave
+            6: 'x.o. x.o. x.o. x.o.', // Tight hats
+            10:'Xoxo Xoxo Xoxo Xoxo', // Rolling shaker backbone
+            14:'..x. .... .x.. ..x.', // Conga groove
+            11:'.... x... .... x...', // Tambourine lift
+          })
+        },
+        {
+          id: 'dubstep',
+          name: 'Dubstep (Half-Time)',
+          bpm: 140,
+          swing: 0,
+          pattern: parsePatternMap({
+            0: 'X... .... .... ..x.', // Heavy sub kick
+            1: 'X... .... .... ....', // Punch impact on 1
+            2: '.... .... X... ....', // Massive half-time snare on 3
+            4: '.... .... X... ....', // Layered clap on 3
+            6: 'x.o. x.o. x.o. x.xx', // Tense hi-hat build
+            7: '.... x... .... x...', // Metallic open hat
+            8: 'X... .... .... ....', // Crash on 1
+          })
+        },
+        {
+          id: 'funk-disco',
+          name: 'Funk / Disco Groove',
+          bpm: 116,
+          swing: 12,
+          pattern: parsePatternMap({
+            1: 'X... X..o X.x. X...', // Funky disco kick
+            2: '.... X... .... X..o', // Snappy snare + ghost
+            4: '.... x... .... x...', // Handclap pocket
+            6: 'xxox xxox xxox xxox', // 16th disco hat shimmer
+            7: '..X. ..X. ..X. ..X.', // Classic open-hat disco lift
+            11:'.... X... .... X...', // Bright tambourine on 2 & 4
+            14:'..o. ...x ..o. .x..', // Funky conga slaps
+          })
+        },
+        {
+          id: 'dnb',
+          name: 'Drum & Bass / Breakbeat',
+          bpm: 170,
+          swing: 0,
+          pattern: parsePatternMap({
+            1: 'X... .... ..X. ....', // Two-step kick
+            2: '.... X... .... X...', // Crisp DnB snare
+            3: '.......o .... .o..',  // Ghost snare/rim
+            6: 'x.x. x.x. x.x. x.x.', // Fast hats
+            9: 'x.o. x.x. x.o. x.x.', // Driving ride
+            10:'xxxx xxxx xxxx xxxx', // 16th shaker rush
+            8: 'X... .... .... ....', // Crash on 1
+          })
+        },
+        {
+          id: 'jungle',
+          name: 'Jungle / Amen Break',
+          bpm: 166,
+          swing: 4,
+          pattern: parsePatternMap({
+            1: 'X.x. .... ..X. ....', // Chopped Amen kick
+            2: '.... X... .... X...', // Snappy break snare
+            3: '.......x .x.. ...o', // Classic Amen ghost snare/rim roll
+            6: 'x.x. x.x. x.x. x.x.', // Tight 8th hats
+            9: 'X.x. X.x. X.x. X.x.', // Iconic Amen ride cymbal
+            8: '.... .... ..x. ....', // Jungle crash stab
+          })
+        },
+        {
+          id: 'reggaeton',
+          name: 'Reggaeton / Dembow',
+          bpm: 96,
+          swing: 4,
+          pattern: parsePatternMap({
+            0: 'X... X... X... X...', // Four-on-floor dembow kick
+            2: '...X ..X. ...X ..X.', // Iconic dembow snare syncopation
+            4: '...x ..x. ...x ..x.', // Layered clap on dembow
+            6: 'x.o. x.o. x.o. x.o.', // Crisp hats
+            10:'xoxo xoxo xoxo xoxo', // Driving shaker
+            14:'..o. .... ..o. .x..', // Subtle conga accent
+          })
+        },
+        {
+          id: 'blank',
+          name: 'Init / Blank Canvas',
+          bpm: 100,
+          swing: 0,
+          pattern: parsePatternMap({})
+        }
+      ];
+
+      /* =========================================================================
+         4. APPLICATION STATE & DOM REFERENCES
+      ========================================================================= */
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        padFileInput: $('padFileInput'),
+        patternFileInput: $('patternFileInput'),
+        clockLed: $('clockLed'),
+        btnPlayLoop: $('btnPlayLoop'),
+        iconLoopPlay: $('iconLoopPlay'),
+        iconLoopStop: $('iconLoopStop'),
+        playLoopLabel: $('playLoopLabel'),
+        btnRec: $('btnRec'),
+        recDot: $('recDot'),
+        bpmInput: $('bpmInput'),
+        bpmSlider: $('bpmSlider'),
+        btnTapTempo: $('btnTapTempo'),
+        swingSlider: $('swingSlider'),
+        swingVal: $('swingVal'),
+        btnPrevPreset: $('btnPrevPreset'),
+        presetSelect: $('presetSelect'),
+        btnNextPreset: $('btnNextPreset'),
+        btnExportTop: $('btnExportTop'),
+        btnShortcuts: $('btnShortcuts'),
+        mpcGrid: $('mpcGrid'),
+        viewerPadDot: $('viewerPadDot'),
+        viewerPadTitle: $('viewerPadTitle'),
+        viewerSourceBadge: $('viewerSourceBadge'),
+        viewerSampleMeta: $('viewerSampleMeta'),
+        btnViewerAudition: $('btnViewerAudition'),
+        auditionBtnLabel: $('auditionBtnLabel'),
+        btnZoomIn: $('btnZoomIn'),
+        btnZoomOut: $('btnZoomOut'),
+        btnViewerLoad: $('btnViewerLoad'),
+        btnViewerReset: $('btnViewerReset'),
+        sliceCanvasWrap: $('sliceCanvasWrap'),
+        sliceCanvas: $('sliceCanvas'),
+        sliceStartReadout: $('sliceStartReadout'),
+        sliceEndReadout: $('sliceEndReadout'),
+        sliceLenReadout: $('sliceLenReadout'),
+        zoomLevelReadout: $('zoomLevelReadout'),
+        vuL: $('vuL'),
+        vuR: $('vuR'),
+        vuPeakTxt: $('vuPeakTxt'),
+        rngAttack: $('rngAttack'),
+        rngRelease: $('rngRelease'),
+        rngPitch: $('rngPitch'),
+        rngGain: $('rngGain'),
+        rngPan: $('rngPan'),
+        valAttack: $('valAttack'),
+        valRelease: $('valRelease'),
+        valPitch: $('valPitch'),
+        valGain: $('valGain'),
+        valPan: $('valPan'),
+        btnReverse: $('btnReverse'),
+        masterVol: $('masterVol'),
+        activePresetBadge: $('activePresetBadge'),
+        stepCounter: $('stepCounter'),
+        btnSavePattern: $('btnSavePattern'),
+        btnClearPattern: $('btnClearPattern'),
+        btnClearSelectedRow: $('btnClearSelectedRow'),
+        sequencerRows: $('sequencerRows'),
+        statusLog: $('statusLog'),
+        saveModal: $('saveModal'),
+        saveForm: $('saveForm'),
+        saveFilenameInput: $('saveFilenameInput'),
+        saveBars: $('saveBars'),
+        saveBitDepth: $('saveBitDepth'),
+        btnCloseSaveModal: $('btnCloseSaveModal'),
+        btnCancelSave: $('btnCancelSave'),
+        savePatternModal: $('savePatternModal'),
+        savePatternForm: $('savePatternForm'),
+        savePatternFilenameInput: $('savePatternFilenameInput'),
+        btnCloseSavePatternModal: $('btnCloseSavePatternModal'),
+        btnCancelSavePattern: $('btnCancelSavePattern'),
+        shortcutsModal: $('shortcutsModal'),
+        btnCloseShortcuts: $('btnCloseShortcuts'),
+        cyberTooltip: $('cyberTooltip'),
+        cyberTooltipText: $('cyberTooltipText'),
+        cyberTooltipKey: $('cyberTooltipKey'),
+        cyberTooltipKeyBadge: $('cyberTooltipKeyBadge'),
+      };
+
+      const state = {
+        pads: PAD_SPECS.map((spec) => {
+          const pcm = synthesizeDrumPCM(spec.synth);
+          return {
+            ...spec,
+            defaultPcm: pcm,
+            pcm,
+            audioBuffer: null,
+            customName: null,
+            startNorm: 0.0,
+            endNorm: 1.0,
+            viewStartNorm: 0.0,
+            viewEndNorm: 1.0,
+            attackMs: 0,
+            releaseMs: 35,
+            pitchSt: 0,
+            gain: 1.0,
+            pan: 0.0,
+            reverse: false,
+            muted: false,
+            solo: false,
+          };
+        }),
+        selectedPad: 0,
+        pendingLoadPadIdx: 0,
+        activePresetId: 'hiphop-90s',
+        customPatternName: null,
+        bpm: 90,
+        swing: 26,
+        pattern: Array.from({ length: 16 }, () => new Uint8Array(16)),
+        isPlaying: false,
+        isRecording: false,
+        currentStep: 0,
+        nextNoteTime: 0,
+        schedulerTimer: null,
+        tapTimes: [],
+        activeVoices: new Set(),
+        auditionVoice: null,
+      };
+
+      function setLog(msg) {
+        els.statusLog.textContent = msg;
+      }
+
+      /* =========================================================================
+         5. VOICE PLAYBACK, AUDITION / STOP & LIVE TRIGGERING
+      ========================================================================= */
+      function isPadAudible(pad) {
+        const anySolo = state.pads.some((p) => p.solo);
+        if (anySolo) return pad.solo;
+        return !pad.muted;
+      }
+
+      function stopAllVoices() {
+        state.activeVoices.forEach((voice) => {
+          try {
+            voice.src.onended = null;
+            voice.src.stop();
+            voice.src.disconnect();
+            voice.gain.disconnect();
+          } catch (_) {}
+        });
+        state.activeVoices.clear();
+        state.auditionVoice = null;
+        updateAuditionBtnUI(false);
+      }
+
+      function updateAuditionBtnUI(isAuditioning) {
+        if (isAuditioning) {
+          els.auditionBtnLabel.textContent = '■ STOP';
+          els.btnViewerAudition.className = 'flex items-center gap-1.5 rounded-lg bg-magentaNeon/25 hover:bg-magentaNeon/35 border border-magentaNeon px-2.5 py-1.5 font-mono text-[11px] font-bold text-pink-100 shadow-[0_0_16px_rgba(255,0,127,0.5)] transition';
+        } else {
+          els.auditionBtnLabel.textContent = '▶ AUDITION';
+          els.btnViewerAudition.className = 'flex items-center gap-1.5 rounded-lg bg-cyanNeon/15 hover:bg-cyanNeon/25 border border-cyanNeon/60 px-2.5 py-1.5 font-mono text-[11px] font-bold text-cyanNeon transition';
+        }
+      }
+
+      function getPadBuffer(ctx, pad) {
+        if (ctx === audioCtx) {
+          if (!pad.audioBuffer) {
+            pad.audioBuffer = pcmToAudioBuffer(ctx, pad.pcm);
+          }
+          return pad.audioBuffer;
+        }
+        return pcmToAudioBuffer(ctx, pad.pcm);
+      }
+
+      function buildPlaybackBuffer(ctx, pad) {
+        const base = getPadBuffer(ctx, pad);
+        if (!pad.reverse) return base;
+        const rev = ctx.createBuffer(base.numberOfChannels, base.length, base.sampleRate);
+        for (let c = 0; c < base.numberOfChannels; c++) {
+          const src = base.getChannelData(c);
+          const dst = rev.getChannelData(c);
+          for (let i = 0, n = src.length; i < n; i++) {
+            dst[i] = src[n - 1 - i];
+          }
+        }
+        return rev;
+      }
+
+      function schedulePadVoice(ctx, destNode, pad, when, velocity = 1.0, trackVoice = false) {
+        const buf = buildPlaybackBuffer(ctx, pad);
+        const dur = buf.duration;
+        const startSec = clamp(pad.startNorm * dur, 0, Math.max(0, dur - 0.001));
+        const endSec = clamp(pad.endNorm * dur, startSec, dur);
+        const sliceDur = Math.max(0.005, endSec - startSec);
+
+        const rate = Math.pow(2, pad.pitchSt / 12);
+        const playDur = sliceDur / rate;
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.setValueAtTime(rate, when);
+
+        const gainNode = ctx.createGain();
+        const peakGain = clamp(pad.gain * velocity, 0, 2.0);
+        const attSec = Math.min(pad.attackMs / 1000, playDur * 0.85);
+        const relSec = Math.min(pad.releaseMs / 1000, Math.max(0.005, playDur - attSec));
+
+        if (attSec > 0.001) {
+          gainNode.gain.setValueAtTime(0.0001, when);
+          gainNode.gain.linearRampToValueAtTime(peakGain, when + attSec);
+        } else {
+          gainNode.gain.setValueAtTime(peakGain, when);
+        }
+
+        const relStart = Math.max(when + attSec, when + playDur - relSec);
+        gainNode.gain.setValueAtTime(peakGain, relStart);
+        gainNode.gain.linearRampToValueAtTime(0.0001, when + playDur);
+
+        let lastNode = gainNode;
+        if (typeof ctx.createStereoPanner === 'function') {
+          const panner = ctx.createStereoPanner();
+          panner.pan.setValueAtTime(clamp(pad.pan, -1, 1), when);
+          gainNode.connect(panner);
+          lastNode = panner;
+        }
+
+        src.connect(gainNode);
+        lastNode.connect(destNode);
+
+        src.start(when, startSec, sliceDur);
+        src.stop(when + playDur + 0.02);
+
+        if (trackVoice) {
+          const voiceObj = { src, gain: gainNode };
+          state.activeVoices.add(voiceObj);
+          src.onended = () => {
+            state.activeVoices.delete(voiceObj);
+            if (state.auditionVoice === voiceObj) {
+              state.auditionVoice = null;
+              updateAuditionBtnUI(false);
+            }
+          };
+          return voiceObj;
+        }
+        return null;
+      }
+
+      function stopAudition() {
+        stopAllVoices();
+      }
+
+      function startAudition() {
+        if (state.isPlaying) stopLoop();
+        stopAllVoices();
+        const ctx = ensureAudioCtx();
+        const pad = state.pads[state.selectedPad];
+        flashPadUI(pad.id);
+        const voice = schedulePadVoice(ctx, masterGain, pad, ctx.currentTime, 1.0, true);
+        state.auditionVoice = voice;
+        updateAuditionBtnUI(true);
+      }
+
+      function toggleAudition() {
+        if (state.auditionVoice) {
+          stopAudition();
+        } else {
+          startAudition();
+        }
+      }
+
+      function flashPadUI(padIdx) {
+        const padEl = document.getElementById(`mpc-pad-${padIdx}`);
+        if (!padEl) return;
+        padEl.classList.add('triggered');
+        setTimeout(() => padEl.classList.remove('triggered'), 110);
+      }
+
+      function triggerPadLive(padIdx, velocity = 1.0, allowOverdub = false) {
+        const ctx = ensureAudioCtx();
+        const pad = state.pads[padIdx];
+        flashPadUI(padIdx);
+        schedulePadVoice(ctx, masterGain, pad, ctx.currentTime, velocity, true);
+
+        if (allowOverdub && state.isPlaying && state.isRecording) {
+          const step = state.currentStep;
+          state.pattern[padIdx][step] = 1;
+          renderSequencerRows();
+        }
+      }
+
+      /* =========================================================================
+         6. 16-STEP LOOKAHEAD SEQUENCER ENGINE
+      ========================================================================= */
+      function getStepDurationSec(stepIdx) {
+        const base16th = 60 / state.bpm / 4;
+        const swingAmt = (state.swing / 100) * 0.45;
+        return stepIdx % 2 === 0 ? base16th * (1 + swingAmt) : base16th * (1 - swingAmt);
+      }
+
+      function updatePlayheadUI(stepIdx) {
+        els.stepCounter.textContent = String(stepIdx + 1).padStart(2, '0');
+        els.clockLed.className = stepIdx % 4 === 0
+          ? 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]'
+          : 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-magentaNeon/70';
+
+        document.querySelectorAll('.seq-cell.playhead-col').forEach((c) => c.classList.remove('playhead-col'));
+        document.querySelectorAll(`.seq-cell[data-step="${stepIdx}"]`).forEach((c) => c.classList.add('playhead-col'));
+      }
+
+      function scheduleStep(stepIdx, time) {
+        for (let p = 0; p < 16; p++) {
+          const val = state.pattern[p][stepIdx];
+          if (val > 0 && isPadAudible(state.pads[p])) {
+            const vel = val === 2 ? 1.15 : val === 3 ? 0.45 : 0.85;
+            schedulePadVoice(audioCtx, masterGain, state.pads[p], time, vel, true);
+            const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+            setTimeout(() => {
+              if (state.isPlaying) flashPadUI(p);
+            }, delayMs);
+          }
+        }
+        const uiDelay = Math.max(0, (time - audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+          if (state.isPlaying) updatePlayheadUI(stepIdx);
+        }, uiDelay);
+      }
+
+      function schedulerTick() {
+        const lookahead = 0.12;
+        while (state.nextNoteTime < audioCtx.currentTime + lookahead) {
+          scheduleStep(state.currentStep, state.nextNoteTime);
+          state.nextNoteTime += getStepDurationSec(state.currentStep);
+          state.currentStep = (state.currentStep + 1) % 16;
+        }
+      }
+
+      function startLoop() {
+        stopAllVoices();
+        const ctx = ensureAudioCtx();
+        state.isPlaying = true;
+        state.currentStep = 0;
+        state.nextNoteTime = ctx.currentTime + 0.04;
+        state.schedulerTimer = setInterval(schedulerTick, 25);
+
+        els.btnPlayLoop.classList.add('playing');
+        els.iconLoopPlay.classList.add('hidden');
+        els.iconLoopStop.classList.remove('hidden');
+        els.playLoopLabel.textContent = 'STOP LOOP';
+      }
+
+      function stopLoop() {
+        state.isPlaying = false;
+        if (state.schedulerTimer) {
+          clearInterval(state.schedulerTimer);
+          state.schedulerTimer = null;
+        }
+        stopAllVoices();
+        els.btnPlayLoop.classList.remove('playing');
+        els.iconLoopPlay.classList.remove('hidden');
+        els.iconLoopStop.classList.add('hidden');
+        els.playLoopLabel.textContent = 'PLAY LOOP';
+        els.clockLed.className = 'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-slate-600 transition-colors';
+        document.querySelectorAll('.seq-cell.playhead-col').forEach((c) => c.classList.remove('playhead-col'));
+      }
+
+      function toggleLoop() {
+        if (state.isPlaying) stopLoop();
+        else startLoop();
+      }
+
+      /* =========================================================================
+         7. PER-PAD SAMPLE LOADER
+      ========================================================================= */
+      function promptLoadForPad(padIdx) {
+        state.pendingLoadPadIdx = padIdx;
+        els.padFileInput.click();
+      }
+
+      async function loadSampleIntoPad(padIdx, file) {
+        if (!file) return;
+        try {
+          const ctx = ensureAudioCtx();
+          const arr = await file.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arr);
+          const len = decoded.length;
+          const left = new Float32Array(decoded.getChannelData(0));
+          const right = decoded.numberOfChannels > 1
+            ? new Float32Array(decoded.getChannelData(1))
+            : new Float32Array(left);
+
+          const pad = state.pads[padIdx];
+          pad.pcm = { sampleRate: decoded.sampleRate, length: len, duration: decoded.duration, left, right };
+          pad.audioBuffer = null;
+          pad.customName = file.name.replace(/\.[^/.]+$/, '');
+          pad.startNorm = 0.0;
+          pad.endNorm = 1.0;
+          pad.viewStartNorm = 0.0;
+          pad.viewEndNorm = 1.0;
+
+          renderMpcGrid();
+          selectPad(padIdx);
+          triggerPadLive(padIdx, 1.0, false);
+          setLog(`Loaded "${file.name}" into Pad ${pad.num} (${pad.name}) — ${decoded.duration.toFixed(2)}s @ ${decoded.sampleRate} Hz.`);
+        } catch (err) {
+          setLog(`Sample Load Error on Pad ${padIdx + 1}: ${err.message}`);
+        }
+      }
+
+      /* =========================================================================
+         8. 4x4 MPC PAD MATRIX RENDERER
+      ========================================================================= */
+      function renderMpcGrid() {
+        els.mpcGrid.innerHTML = '';
+        MPC_VISUAL_ORDER.forEach((padIdx) => {
+          const pad = state.pads[padIdx];
+          const isSelected = state.selectedPad === padIdx;
+          const card = document.createElement('div');
+          card.id = `mpc-pad-${padIdx}`;
+          card.className = `mpc-pad aspect-square rounded-xl p-2 flex flex-col items-center justify-center text-center cursor-pointer${isSelected ? ' selected' : ''}`;
+          card.style.setProperty('--pad-accent', pad.color);
+
+          const subText = pad.customName ? pad.customName : pad.short;
+          const subClass = pad.customName ? 'text-pink-300' : 'text-slate-400';
+
+          card.innerHTML = `
+            <span class="absolute top-1.5 left-2 font-mono text-[10px] font-bold text-slate-400">${pad.num}</span>
+            <span class="absolute top-1.5 right-1.5 kbd-pill text-[9px]">${pad.key}</span>
+            <div class="px-1 max-w-full">
+              <div class="font-orbitron text-[10px] sm:text-[11px] font-bold text-white leading-tight truncate">${pad.name}</div>
+              <div class="font-mono text-[9px] ${subClass} truncate mt-0.5 max-w-[92px] mx-auto">${subText}</div>
+            </div>
+            <button type="button" class="pad-load-btn ${pad.customName ? 'has-custom' : ''}" data-load-pad="${padIdx}" data-tip="Load a custom WAV/MP3/OGG/M4A/FLAC audio sample into Pad ${pad.num} (${pad.name}).">L</button>
+          `;
+
+          const loadBtn = card.querySelector('.pad-load-btn');
+          loadBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+          loadBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            promptLoadForPad(padIdx);
+          });
+
+          card.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.pad-load-btn')) return;
+            selectPad(padIdx);
+            triggerPadLive(padIdx, 1.0, true);
+          });
+
+          card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            card.classList.add('drag-over');
+          });
+          card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+          card.addEventListener('drop', (e) => {
+            e.preventDefault();
+            card.classList.remove('drag-over');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+              loadSampleIntoPad(padIdx, e.dataTransfer.files[0]);
+            }
+          });
+
+          els.mpcGrid.appendChild(card);
+        });
+      }
+
+      /* =========================================================================
+         9. SAMPLE WAVEFORM SLICER, ZOOM & ENVELOPE DECK
+      ========================================================================= */
+      let activeTrimHandle = null;
+
+      function resizeSliceCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = els.sliceCanvasWrap.getBoundingClientRect();
+        els.sliceCanvas.width = Math.max(240, Math.floor(rect.width * dpr));
+        els.sliceCanvas.height = Math.max(160, Math.floor(rect.height * dpr));
+        drawSliceCanvas();
+      }
+
+      function syncPadReadouts() {
+        const pad = state.pads[state.selectedPad];
+        const durMs = pad.pcm.duration * 1000;
+        const inMs = Math.round(pad.startNorm * durMs);
+        const outMs = Math.round(pad.endNorm * durMs);
+        const lenMs = Math.max(0, outMs - inMs);
+
+        els.sliceStartReadout.textContent = `${inMs} ms`;
+        els.sliceEndReadout.textContent = `${outMs} ms`;
+        els.sliceLenReadout.textContent = `${lenMs} ms`;
+
+        const viewSpan = Math.max(1e-6, pad.viewEndNorm - pad.viewStartNorm);
+        const zoomFactor = 1 / viewSpan;
+        els.zoomLevelReadout.textContent = `${zoomFactor.toFixed(1)}×`;
+        els.btnZoomOut.disabled = zoomFactor <= 1.01;
+
+        els.valAttack.textContent = `${pad.attackMs} ms`;
+        els.valRelease.textContent = `${pad.releaseMs} ms`;
+        els.valPitch.textContent = `${pad.pitchSt > 0 ? '+' : ''}${pad.pitchSt} st`;
+        els.valGain.textContent = `${Math.round(pad.gain * 100)}%`;
+        els.valPan.textContent = pad.pan === 0 ? 'C' : pad.pan < 0 ? `L${Math.round(Math.abs(pad.pan) * 100)}` : `R${Math.round(pad.pan * 100)}`;
+
+        els.btnReverse.className = pad.reverse
+          ? 'rounded px-1.5 py-0.5 border border-cyanNeon bg-cyanNeon/20 text-cyanNeon font-bold transition'
+          : 'rounded px-1.5 py-0.5 border border-rackBorder bg-rack text-slate-400 hover:text-cyanNeon transition';
+      }
+
+      function selectPad(padIdx) {
+        state.selectedPad = padIdx;
+        const pad = state.pads[padIdx];
+
+        document.querySelectorAll('.mpc-pad').forEach((el) => el.classList.remove('selected'));
+        const activeEl = document.getElementById(`mpc-pad-${padIdx}`);
+        if (activeEl) activeEl.classList.add('selected');
+
+        els.viewerPadDot.style.background = pad.color;
+        els.viewerPadDot.style.boxShadow = `0 0 10px ${pad.color}`;
+        els.viewerPadTitle.textContent = `PAD ${pad.num} // ${pad.name.toUpperCase()}`;
+        els.viewerSourceBadge.textContent = pad.customName ? pad.customName : 'SYNTH KIT';
+        els.viewerSourceBadge.className = pad.customName
+          ? 'rounded bg-magentaNeon/15 border border-magentaNeon/50 px-1.5 py-0.5 font-mono text-[10px] text-pink-200 max-w-[180px] truncate'
+          : 'rounded bg-void border border-rackBorder px-1.5 py-0.5 font-mono text-[10px] text-cyanNeon';
+        els.viewerSampleMeta.textContent = `${(pad.pcm.sampleRate / 1000).toFixed(1)} kHz • ${pad.pcm.duration.toFixed(2)}s • Drag Cyan (Left) & Magenta (Right) bars to slice`;
+
+        els.rngAttack.value = pad.attackMs;
+        els.rngRelease.value = pad.releaseMs;
+        els.rngPitch.value = pad.pitchSt;
+        els.rngGain.value = Math.round(pad.gain * 100);
+        els.rngPan.value = Math.round(pad.pan * 100);
+
+        syncPadReadouts();
+        drawSliceCanvas();
+      }
+
+      function zoomInToSlice() {
+        const pad = state.pads[state.selectedPad];
+        const minSpan = Math.max(32 / pad.pcm.length, 0.0005);
+        const selSpan = Math.max(pad.endNorm - pad.startNorm, minSpan);
+        const margin = selSpan * 0.06;
+        pad.viewStartNorm = clamp(pad.startNorm - margin, 0, 1 - minSpan);
+        pad.viewEndNorm = clamp(pad.endNorm + margin, pad.viewStartNorm + minSpan, 1);
+        syncPadReadouts();
+        drawSliceCanvas();
+      }
+
+      function zoomOutFull() {
+        const pad = state.pads[state.selectedPad];
+        pad.viewStartNorm = 0.0;
+        pad.viewEndNorm = 1.0;
+        syncPadReadouts();
+        drawSliceCanvas();
+      }
+
+      function drawSliceCanvas() {
+        const canvas = els.sliceCanvas;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = canvas.width;
+        const h = canvas.height;
+        const pad = state.pads[state.selectedPad];
+        const data = pad.pcm.left;
+        const len = data.length;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#06080f';
+        ctx.fillRect(0, 0, w, h);
+
+        // Center grid line
+        ctx.strokeStyle = 'rgba(29, 41, 66, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        const vStart = pad.viewStartNorm;
+        const vEnd = pad.viewEndNorm;
+        const vSpan = Math.max(1e-6, vEnd - vStart);
+        const normToX = (n) => ((n - vStart) / vSpan) * w;
+
+        const startSample = Math.floor(vStart * len);
+        const endSample = Math.ceil(vEnd * len);
+        const visibleSamples = Math.max(1, endSample - startSample);
+        const samplesPerPx = visibleSamples / w;
+        const mid = h / 2;
+
+        // Draw waveform
+        if (samplesPerPx <= 1.5) {
+          ctx.beginPath();
+          for (let i = startSample; i < Math.min(len, endSample); i++) {
+            const x = ((i - startSample) / visibleSamples) * w;
+            const y = mid - data[i] * mid * 0.86;
+            if (i === startSample) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = pad.color;
+          ctx.lineWidth = 1.8 * dpr;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pad.color;
+          for (let x = 0; x < w; x++) {
+            const s0 = startSample + Math.floor(x * samplesPerPx);
+            const s1 = Math.min(len, startSample + Math.ceil((x + 1) * samplesPerPx));
+            let min = 1, max = -1;
+            for (let j = s0; j < s1; j++) {
+              const v = data[j];
+              if (v < min) min = v;
+              if (v > max) max = v;
+            }
+            if (min > max) continue;
+            const yTop = mid - max * mid * 0.86;
+            const yBot = mid - min * mid * 0.86;
+            ctx.fillRect(x, yTop, 1, Math.max(1, yBot - yTop));
+          }
+        }
+
+        // Shaded regions outside Left/Right slice bars
+        const leftX = clamp(normToX(pad.startNorm), 0, w);
+        const rightX = clamp(normToX(pad.endNorm), 0, w);
+
+        ctx.fillStyle = 'rgba(6, 8, 15, 0.72)';
+        if (leftX > 0) ctx.fillRect(0, 0, leftX, h);
+        if (rightX < w) ctx.fillRect(rightX, 0, w - rightX, h);
+
+        // Attack / Release envelope overlay inside selected slice
+        const slicePx = Math.max(0, rightX - leftX);
+        if (slicePx > 2) {
+          const sliceDurSec = Math.max(0.001, (pad.endNorm - pad.startNorm) * pad.pcm.duration);
+          const attPx = Math.min(slicePx * 0.85, ((pad.attackMs / 1000) / sliceDurSec) * slicePx);
+          const relPx = Math.min(slicePx - attPx, ((pad.releaseMs / 1000) / sliceDurSec) * slicePx);
+
+          ctx.strokeStyle = 'rgba(0, 255, 157, 0.85)';
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(leftX, h);
+          ctx.lineTo(leftX + attPx, h * 0.14);
+          ctx.lineTo(rightX - relPx, h * 0.14);
+          ctx.lineTo(rightX, h);
+          ctx.stroke();
+        }
+
+        // Left Cyan Slice Bar (clean bar, zero L/R top box)
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 2.5 * dpr;
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 8 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(leftX, 0);
+        ctx.lineTo(leftX, h);
+        ctx.stroke();
+
+        // Right Magenta Slice Bar
+        ctx.strokeStyle = '#ff007f';
+        ctx.shadowColor = '#ff007f';
+        ctx.beginPath();
+        ctx.moveTo(rightX, 0);
+        ctx.lineTo(rightX, h);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      function pointerXToNorm(clientX) {
+        const rect = els.sliceCanvas.getBoundingClientRect();
+        const frac = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const pad = state.pads[state.selectedPad];
+        return pad.viewStartNorm + frac * (pad.viewEndNorm - pad.viewStartNorm);
+      }
+
+      els.sliceCanvas.addEventListener('pointerdown', (e) => {
+        const pad = state.pads[state.selectedPad];
+        const norm = pointerXToNorm(e.clientX);
+        const distL = Math.abs(norm - pad.startNorm);
+        const distR = Math.abs(norm - pad.endNorm);
+
+        // If bars are collided flush, pick based on which side of the bar the user grabbed
+        if (Math.abs(pad.endNorm - pad.startNorm) < 1e-4) {
+          activeTrimHandle = norm <= pad.startNorm ? 'left' : 'right';
+        } else {
+          activeTrimHandle = distL <= distR ? 'left' : 'right';
+        }
+        els.sliceCanvas.setPointerCapture(e.pointerId);
+      });
+
+      els.sliceCanvas.addEventListener('pointermove', (e) => {
+        if (!activeTrimHandle) return;
+        const pad = state.pads[state.selectedPad];
+        const norm = pointerXToNorm(e.clientX);
+        if (activeTrimHandle === 'left') {
+          pad.startNorm = clamp(norm, 0, pad.endNorm);
+        } else {
+          pad.endNorm = clamp(norm, pad.startNorm, 1);
+        }
+        syncPadReadouts();
+        drawSliceCanvas();
+      });
+
+      const releaseTrimHandle = (e) => {
+        if (!activeTrimHandle) return;
+        activeTrimHandle = null;
+        try { els.sliceCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      els.sliceCanvas.addEventListener('pointerup', releaseTrimHandle);
+      els.sliceCanvas.addEventListener('pointercancel', releaseTrimHandle);
+
+      /* =========================================================================
+         10. 16-LAYER SEQUENCER MATRIX RENDERER
+      ========================================================================= */
+      function renderSequencerRows() {
+        els.sequencerRows.innerHTML = '';
+        state.pads.forEach((pad, rowIdx) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-[190px_repeat(16,minmax(0,1fr))] gap-1 items-center px-1';
+          row.style.setProperty('--row-color', pad.color);
+
+          // Left label + Mute / Solo controls
+          const labelCell = document.createElement('div');
+          labelCell.className = 'flex items-center justify-between pr-2 font-mono text-[10px] min-w-0';
+          labelCell.innerHTML = `
+            <button type="button" class="flex items-center gap-1.5 text-left truncate hover:text-white transition ${state.selectedPad === rowIdx ? 'text-white font-bold' : 'text-slate-300'}" data-sel-row="${rowIdx}">
+              <span class="h-2 w-2 rounded-full shrink-0" style="background:${pad.color}"></span>
+              <span class="text-slate-500">${pad.num}</span>
+              <span class="truncate">${pad.name}</span>
+            </button>
+            <div class="flex items-center gap-1 shrink-0 ml-1">
+              <button type="button" data-mute="${rowIdx}" class="w-5 h-5 rounded text-[9px] font-bold border transition ${pad.muted ? 'bg-magentaNeon/30 border-magentaNeon text-pink-200' : 'bg-void border-rackBorder text-slate-500 hover:text-slate-200'}">M</button>
+              <button type="button" data-solo="${rowIdx}" class="w-5 h-5 rounded text-[9px] font-bold border transition ${pad.solo ? 'bg-amberWarn/30 border-amberWarn text-amber-200' : 'bg-void border-rackBorder text-slate-500 hover:text-slate-200'}">S</button>
+            </div>
+          `;
+          labelCell.querySelector(`[data-sel-row="${rowIdx}"]`).addEventListener('click', () => {
+            selectPad(rowIdx);
+            triggerPadLive(rowIdx, 1.0, false);
+          });
+          labelCell.querySelector(`[data-mute="${rowIdx}"]`).addEventListener('click', () => {
+            pad.muted = !pad.muted;
+            renderSequencerRows();
+          });
+          labelCell.querySelector(`[data-solo="${rowIdx}"]`).addEventListener('click', () => {
+            pad.solo = !pad.solo;
+            renderSequencerRows();
+          });
+          row.appendChild(labelCell);
+
+          // 16 Step Buttons
+          for (let step = 0; step < 16; step++) {
+            const val = state.pattern[rowIdx][step];
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.dataset.step = step;
+            const beatAlt = Math.floor(step / 4) % 2 === 1 ? ' beat-alt' : '';
+            const stateCls = val === 2 ? ' on-accent' : val === 3 ? ' on-ghost' : val === 1 ? ' on-normal' : '';
+            cell.className = `seq-cell${beatAlt}${stateCls}`;
+            cell.addEventListener('click', (e) => {
+              if (e.shiftKey) {
+                state.pattern[rowIdx][step] = (state.pattern[rowIdx][step] + 1) % 4;
+              } else {
+                state.pattern[rowIdx][step] = state.pattern[rowIdx][step] > 0 ? 0 : 1;
+              }
+              const nv = state.pattern[rowIdx][step];
+              cell.className = `seq-cell${beatAlt}${nv === 2 ? ' on-accent' : nv === 3 ? ' on-ghost' : nv === 1 ? ' on-normal' : ''}`;
+              selectPad(rowIdx);
+            });
+            row.appendChild(cell);
+          }
+
+          els.sequencerRows.appendChild(row);
+        });
+      }
+
+      /* =========================================================================
+         11. PRESET LOADING & CUSTOM PATTERN JSON IMPORT/EXPORT
+      ========================================================================= */
+      const LOAD_CUSTOM_VALUE = '__load_custom__';
+      const CUSTOM_ACTIVE_VALUE = '__custom_active__';
+
+      function initPresetSelector() {
+        els.presetSelect.innerHTML = '';
+        BEAT_PRESETS.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name;
+          opt.className = 'bg-obsidian text-slate-100';
+          els.presetSelect.appendChild(opt);
+        });
+
+        if (state.customPatternName) {
+          const activeCustomOpt = document.createElement('option');
+          activeCustomOpt.value = CUSTOM_ACTIVE_VALUE;
+          activeCustomOpt.textContent = `★ Custom: ${state.customPatternName}`;
+          activeCustomOpt.className = 'bg-obsidian text-pink-300 font-semibold';
+          els.presetSelect.appendChild(activeCustomOpt);
+        }
+
+        const loadOpt = document.createElement('option');
+        loadOpt.value = LOAD_CUSTOM_VALUE;
+        loadOpt.textContent = '── Load Custom Pattern (.json)...';
+        loadOpt.className = 'bg-void text-cyanNeon font-bold';
+        els.presetSelect.appendChild(loadOpt);
+      }
+
+      function applyBeatPreset(presetId) {
+        const preset = BEAT_PRESETS.find((p) => p.id === presetId) || BEAT_PRESETS[0];
+        state.activePresetId = preset.id;
+        state.bpm = preset.bpm;
+        state.swing = preset.swing;
+        state.pattern = preset.pattern.map((row) => new Uint8Array(row));
+
+        els.presetSelect.value = preset.id;
+        els.bpmInput.value = preset.bpm;
+        els.bpmSlider.value = preset.bpm;
+        els.swingSlider.value = preset.swing;
+        els.swingVal.textContent = `${preset.swing}%`;
+        els.activePresetBadge.textContent = preset.name;
+
+        renderSequencerRows();
+        setLog(`Loaded beat preset "${preset.name}" (${preset.bpm} BPM, ${preset.swing}% swing).`);
+      }
+
+      function openSavePatternModal() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const base = state.activePresetId === CUSTOM_ACTIVE_VALUE && state.customPatternName
+          ? state.customPatternName
+          : state.activePresetId;
+        const slug = base.replace(/[^a-z0-9-_]/gi, '-').replace(/-+/g, '-');
+        els.savePatternFilenameInput.value = `${yyyy}${mm}${dd}-${slug}-${state.bpm}bpm-pattern`;
+        els.savePatternModal.classList.remove('hidden');
+        els.savePatternModal.classList.add('flex');
+        setTimeout(() => {
+          els.savePatternFilenameInput.focus();
+          els.savePatternFilenameInput.select();
+        }, 20);
+      }
+
+      function closeSavePatternModal() {
+        els.savePatternModal.classList.add('hidden');
+        els.savePatternModal.classList.remove('flex');
+      }
+
+      function exportPatternJSON(filenameBase) {
+        const payload = {
+          app: '2999 BEAT MPC',
+          version: 1,
+          name: filenameBase,
+          savedAt: new Date().toISOString(),
+          bpm: state.bpm,
+          swing: state.swing,
+          layers: state.pads.map((pad, idx) => ({
+            pad: idx + 1,
+            name: pad.name,
+            muted: pad.muted,
+            solo: pad.solo,
+            steps: Array.from(state.pattern[idx]),
+          })),
+          pattern: state.pattern.map((row) => Array.from(row)),
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filenameBase}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function loadCustomPatternFile(file) {
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+
+          let rows = null;
+          if (Array.isArray(data.pattern) && data.pattern.length === 16) {
+            rows = data.pattern;
+          } else if (Array.isArray(data.layers) && data.layers.length === 16) {
+            rows = data.layers.map((l) => l.steps);
+          }
+
+          if (!rows || !rows.every((r) => Array.isArray(r) && r.length === 16)) {
+            throw new Error('JSON must contain a 16-layer × 16-step pattern grid.');
+          }
+
+          state.pattern = rows.map((r) => Uint8Array.from(r.map((v) => clamp(Number(v) || 0, 0, 3))));
+
+          if (typeof data.bpm === 'number' && isFinite(data.bpm)) {
+            const cleanBpm = clamp(Math.round(data.bpm), 45, 200);
+            state.bpm = cleanBpm;
+            els.bpmInput.value = cleanBpm;
+            els.bpmSlider.value = cleanBpm;
+          }
+          if (typeof data.swing === 'number' && isFinite(data.swing)) {
+            const cleanSwing = clamp(Math.round(data.swing), 0, 60);
+            state.swing = cleanSwing;
+            els.swingSlider.value = cleanSwing;
+            els.swingVal.textContent = `${cleanSwing}%`;
+          }
+          if (Array.isArray(data.layers) && data.layers.length === 16) {
+            data.layers.forEach((l, i) => {
+              if (typeof l.muted === 'boolean') state.pads[i].muted = l.muted;
+              if (typeof l.solo === 'boolean') state.pads[i].solo = l.solo;
+            });
+          }
+
+          const displayName = (typeof data.name === 'string' && data.name.trim())
+            ? data.name.trim()
+            : file.name.replace(/\.json$/i, '');
+
+          state.customPatternName = displayName;
+          state.activePresetId = CUSTOM_ACTIVE_VALUE;
+          initPresetSelector();
+          els.presetSelect.value = CUSTOM_ACTIVE_VALUE;
+          els.activePresetBadge.textContent = `Custom: ${displayName}`;
+
+          renderMpcGrid();
+          renderSequencerRows();
+          setLog(`Loaded custom pattern "${displayName}" (${state.bpm} BPM, ${state.swing}% swing).`);
+        } catch (err) {
+          els.presetSelect.value = state.activePresetId;
+          setLog(`Pattern Load Error: ${err.message}`);
+        }
+      }
+
+      /* =========================================================================
+         12. OFFLINE LOOP RENDERER & WAV EXPORTER (Ctrl+S / Cmd+S)
+      ========================================================================= */
+      function encodeWAV(buffer, bitDepth = 16) {
+        const sr = buffer.sampleRate;
+        const nCh = buffer.numberOfChannels;
+        const len = buffer.length;
+        const bytesPerSample = bitDepth / 8;
+        const blockAlign = nCh * bytesPerSample;
+        const dataSize = len * blockAlign;
+        const out = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(out);
+
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, nCh, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitDepth, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        const chData = [];
+        for (let c = 0; c < nCh; c++) chData.push(buffer.getChannelData(c));
+
+        let offset = 44;
+        for (let i = 0; i < len; i++) {
+          for (let c = 0; c < nCh; c++) {
+            const s = clamp(chData[c][i], -1, 1);
+            if (bitDepth === 16) {
+              view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+              offset += 2;
+            } else {
+              const v = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff);
+              view.setUint8(offset, v & 0xff);
+              view.setUint8(offset + 1, (v >> 8) & 0xff);
+              view.setUint8(offset + 2, (v >> 16) & 0xff);
+              offset += 3;
+            }
+          }
+        }
+        return new Blob([out], { type: 'audio/wav' });
+      }
+
+      async function renderLoopOffline(bars = 2) {
+        const totalSteps = bars * 16;
+        let totalDur = 0;
+        for (let i = 0; i < totalSteps; i++) totalDur += getStepDurationSec(i % 16);
+
+        // Add tiny safety margin at end for clean seamless loop length
+        const renderLen = Math.ceil(totalDur * SR);
+        const offCtx = new OfflineAudioContext(2, renderLen, SR);
+
+        const offGain = offCtx.createGain();
+        offGain.gain.value = Number(els.masterVol.value) / 100;
+
+        const offLim = offCtx.createDynamicsCompressor();
+        offLim.threshold.value = -1.5;
+        offLim.knee.value = 3.0;
+        offLim.ratio.value = 14.0;
+        offLim.attack.value = 0.002;
+        offLim.release.value = 0.05;
+
+        offGain.connect(offLim);
+        offLim.connect(offCtx.destination);
+
+        let t = 0;
+        for (let i = 0; i < totalSteps; i++) {
+          const stepIdx = i % 16;
+          for (let p = 0; p < 16; p++) {
+            const val = state.pattern[p][stepIdx];
+            if (val > 0 && isPadAudible(state.pads[p])) {
+              const vel = val === 2 ? 1.15 : val === 3 ? 0.45 : 0.85;
+              schedulePadVoice(offCtx, offGain, state.pads[p], t, vel);
+            }
+          }
+          t += getStepDurationSec(stepIdx);
+        }
+
+        return await offCtx.startRendering();
+      }
+
+      function openSaveModal() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const slug = state.activePresetId.replace(/[^a-z0-9-_]/gi, '-');
+        els.saveFilenameInput.value = `${yyyy}${mm}${dd}-${slug}-${state.bpm}bpm-mpc`;
+        els.saveModal.classList.remove('hidden');
+        els.saveModal.classList.add('flex');
+        setTimeout(() => {
+          els.saveFilenameInput.focus();
+          els.saveFilenameInput.select();
+        }, 20);
+      }
+
+      function closeSaveModal() {
+        els.saveModal.classList.add('hidden');
+        els.saveModal.classList.remove('flex');
+      }
+
+      /* =========================================================================
+         13. LIVE VU METER ANIMATION LOOP
+      ========================================================================= */
+      function drawVuCanvas(canvas, level01) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const segs = 20;
+        const segH = (h - segs * 2) / segs;
+        const lit = Math.round(level01 * segs);
+        for (let i = 0; i < segs; i++) {
+          const y = h - (i + 1) * (segH + 2);
+          ctx.fillStyle = i < lit
+            ? (i > 16 ? '#ff007f' : i > 12 ? '#ffb800' : '#00ff9d')
+            : '#111a2e';
+          ctx.fillRect(2, y, w - 4, segH);
+        }
+      }
+
+      function vuLoop() {
+        if (analyserL && analyserR) {
+          const bL = new Float32Array(analyserL.fftSize);
+          const bR = new Float32Array(analyserR.fftSize);
+          analyserL.getFloatTimeDomainData(bL);
+          analyserR.getFloatTimeDomainData(bR);
+          let pL = 0, pR = 0;
+          for (let i = 0; i < bL.length; i++) {
+            if (Math.abs(bL[i]) > pL) pL = Math.abs(bL[i]);
+            if (Math.abs(bR[i]) > pR) pR = Math.abs(bR[i]);
+          }
+          const dbL = linToDb(pL), dbR = linToDb(pR);
+          drawVuCanvas(els.vuL, clamp((dbL + 54) / 54, 0, 1));
+          drawVuCanvas(els.vuR, clamp((dbR + 54) / 54, 0, 1));
+          const maxDb = Math.max(dbL, dbR);
+          els.vuPeakTxt.textContent = maxDb <= -80 ? '-∞' : `${maxDb.toFixed(0)}`;
+        } else {
+          drawVuCanvas(els.vuL, 0);
+          drawVuCanvas(els.vuR, 0);
+        }
+        requestAnimationFrame(vuLoop);
+      }
+
+      /* =========================================================================
+         14. EVENT LISTENERS & KEYBOARD SHORTCUTS (NO Ctrl+O!)
+      ========================================================================= */
+      els.padFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadSampleIntoPad(state.pendingLoadPadIdx, e.target.files[0]);
+        }
+        e.target.value = '';
+      });
+
+      els.patternFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadCustomPatternFile(e.target.files[0]);
+        } else {
+          els.presetSelect.value = state.activePresetId;
+        }
+        e.target.value = '';
+      });
+
+      els.btnPlayLoop.addEventListener('click', toggleLoop);
+
+      els.btnRec.addEventListener('click', () => {
+        state.isRecording = !state.isRecording;
+        els.btnRec.classList.toggle('border-magentaNeon', state.isRecording);
+        els.btnRec.classList.toggle('text-pink-200', state.isRecording);
+        els.recDot.className = state.isRecording
+          ? 'h-2.5 w-2.5 rounded-full bg-magentaNeon shadow-[0_0_8px_#ff007f] animate-pulse'
+          : 'h-2.5 w-2.5 rounded-full bg-slate-500';
+        setLog(state.isRecording ? 'Live Overdub REC ARMED: tap pads while loop plays to record hits.' : 'Live Overdub REC off.');
+      });
+
+      const updateBpm = (val) => {
+        const clean = clamp(Math.round(Number(val) || 90), 45, 200);
+        state.bpm = clean;
+        els.bpmInput.value = clean;
+        els.bpmSlider.value = clean;
+      };
+      els.bpmSlider.addEventListener('input', (e) => updateBpm(e.target.value));
+      els.bpmInput.addEventListener('change', (e) => updateBpm(e.target.value));
+
+      els.btnTapTempo.addEventListener('click', () => {
+        const now = performance.now();
+        if (state.tapTimes.length && now - state.tapTimes[state.tapTimes.length - 1] > 2000) {
+          state.tapTimes = [];
+        }
+        state.tapTimes.push(now);
+        if (state.tapTimes.length > 5) state.tapTimes.shift();
+        if (state.tapTimes.length >= 2) {
+          let sum = 0;
+          for (let i = 1; i < state.tapTimes.length; i++) {
+            sum += state.tapTimes[i] - state.tapTimes[i - 1];
+          }
+          const avgMs = sum / (state.tapTimes.length - 1);
+          updateBpm(60000 / avgMs);
+        }
+      });
+
+      els.swingSlider.addEventListener('input', (e) => {
+        state.swing = Number(e.target.value);
+        els.swingVal.textContent = `${state.swing}%`;
+      });
+
+      els.presetSelect.addEventListener('change', (e) => {
+        if (e.target.value === LOAD_CUSTOM_VALUE) {
+          // Immediately restore dropdown in case user cancels the file dialog
+          els.presetSelect.value = state.activePresetId;
+          els.patternFileInput.click();
+          return;
+        }
+        if (e.target.value === CUSTOM_ACTIVE_VALUE) return;
+        applyBeatPreset(e.target.value);
+      });
+      els.btnPrevPreset.addEventListener('click', () => {
+        const idx = BEAT_PRESETS.findIndex((p) => p.id === state.activePresetId);
+        const safeIdx = idx === -1 ? 0 : idx;
+        applyBeatPreset(BEAT_PRESETS[(safeIdx - 1 + BEAT_PRESETS.length) % BEAT_PRESETS.length].id);
+      });
+      els.btnNextPreset.addEventListener('click', () => {
+        const idx = BEAT_PRESETS.findIndex((p) => p.id === state.activePresetId);
+        const safeIdx = idx === -1 ? -1 : idx;
+        applyBeatPreset(BEAT_PRESETS[(safeIdx + 1) % BEAT_PRESETS.length].id);
+      });
+
+      // Viewer Controls
+      els.btnViewerAudition.addEventListener('click', toggleAudition);
+      els.btnZoomIn.addEventListener('click', zoomInToSlice);
+      els.btnZoomOut.addEventListener('click', zoomOutFull);
+      els.btnViewerLoad.addEventListener('click', () => promptLoadForPad(state.selectedPad));
+      els.btnViewerReset.addEventListener('click', () => {
+        const pad = state.pads[state.selectedPad];
+        pad.pcm = pad.defaultPcm;
+        pad.audioBuffer = null;
+        pad.customName = null;
+        pad.startNorm = 0.0;
+        pad.endNorm = 1.0;
+        pad.viewStartNorm = 0.0;
+        pad.viewEndNorm = 1.0;
+        pad.attackMs = 0;
+        pad.releaseMs = 35;
+        pad.pitchSt = 0;
+        pad.gain = 1.0;
+        pad.pan = 0.0;
+        pad.reverse = false;
+        renderMpcGrid();
+        selectPad(state.selectedPad);
+        triggerPadLive(state.selectedPad, 1.0, false);
+        setLog(`Restored Pad ${pad.num} to built-in "${pad.name}" drum kit sound.`);
+      });
+
+      els.rngAttack.addEventListener('input', () => {
+        state.pads[state.selectedPad].attackMs = Number(els.rngAttack.value);
+        syncPadReadouts();
+        drawSliceCanvas();
+      });
+      els.rngRelease.addEventListener('input', () => {
+        state.pads[state.selectedPad].releaseMs = Number(els.rngRelease.value);
+        syncPadReadouts();
+        drawSliceCanvas();
+      });
+      els.rngPitch.addEventListener('input', () => {
+        state.pads[state.selectedPad].pitchSt = Number(els.rngPitch.value);
+        syncPadReadouts();
+      });
+      els.rngPitch.addEventListener('dblclick', () => {
+        state.pads[state.selectedPad].pitchSt = 0;
+        els.rngPitch.value = 0;
+        syncPadReadouts();
+      });
+      els.rngGain.addEventListener('input', () => {
+        state.pads[state.selectedPad].gain = Number(els.rngGain.value) / 100;
+        syncPadReadouts();
+      });
+      els.rngPan.addEventListener('input', () => {
+        state.pads[state.selectedPad].pan = Number(els.rngPan.value) / 100;
+        syncPadReadouts();
+      });
+      els.rngPan.addEventListener('dblclick', () => {
+        state.pads[state.selectedPad].pan = 0;
+        els.rngPan.value = 0;
+        syncPadReadouts();
+      });
+      els.btnReverse.addEventListener('click', () => {
+        const pad = state.pads[state.selectedPad];
+        pad.reverse = !pad.reverse;
+        syncPadReadouts();
+      });
+      els.masterVol.addEventListener('input', () => {
+        if (masterGain) masterGain.gain.value = Number(els.masterVol.value) / 100;
+      });
+
+      // Sequencer Clear & Pattern Save Actions
+      els.btnSavePattern.addEventListener('click', openSavePatternModal);
+      els.btnCloseSavePatternModal.addEventListener('click', closeSavePatternModal);
+      els.btnCancelSavePattern.addEventListener('click', closeSavePatternModal);
+      els.savePatternForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawName = (els.savePatternFilenameInput.value || '2999-mpc-pattern').trim().replace(/\.json$/i, '');
+        const safeName = rawName.replace(/[<>:"/\\|?*]+/g, '_') || '2999-mpc-pattern';
+        exportPatternJSON(safeName);
+        closeSavePatternModal();
+        setLog(`Saved 16-layer pattern "${safeName}.json" (${state.bpm} BPM, ${state.swing}% swing).`);
+      });
+
+      els.btnClearPattern.addEventListener('click', () => {
+        state.pattern = Array.from({ length: 16 }, () => new Uint8Array(16));
+        renderSequencerRows();
+        setLog('Cleared all 16 sequencer layers.');
+      });
+      els.btnClearSelectedRow.addEventListener('click', () => {
+        state.pattern[state.selectedPad].fill(0);
+        renderSequencerRows();
+        setLog(`Cleared Pad ${state.pads[state.selectedPad].num} row.`);
+      });
+
+      // Export Modal Bindings
+      els.btnExportTop.addEventListener('click', openSaveModal);
+      els.btnCloseSaveModal.addEventListener('click', closeSaveModal);
+      els.btnCancelSave.addEventListener('click', closeSaveModal);
+      els.saveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const bars = Number(els.saveBars.value) || 2;
+          const bitDepth = Number(els.saveBitDepth.value) || 16;
+          const rawName = (els.saveFilenameInput.value || '2999-beat-mpc').trim().replace(/\.wav$/i, '');
+          const safeName = rawName.replace(/[<>:"/\\|?*]+/g, '_') || '2999-beat-mpc';
+          setLog(`Rendering ${bars}-bar loop @ ${state.bpm} BPM (${bitDepth}-bit PCM)...`);
+          const renderedBuf = await renderLoopOffline(bars);
+          const blob = encodeWAV(renderedBuf, bitDepth);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${safeName}.wav`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          closeSaveModal();
+          setLog(`Exported "${safeName}.wav" (${bars} bars, ${renderedBuf.duration.toFixed(2)}s, ${bitDepth}-bit PCM).`);
+        } catch (err) {
+          setLog(`Export Error: ${err.message}`);
+        }
+      });
+
+      // Shortcuts Modal
+      els.btnShortcuts.addEventListener('click', () => {
+        els.shortcutsModal.classList.toggle('hidden');
+        els.shortcutsModal.classList.toggle('flex');
+      });
+      els.btnCloseShortcuts.addEventListener('click', () => {
+        els.shortcutsModal.classList.add('hidden');
+        els.shortcutsModal.classList.remove('flex');
+      });
+
+      // Floating Hover-Tip Engine
+      let activeTipEl = null;
+      function positionTooltip(clientX, clientY) {
+        const tip = els.cyberTooltip;
+        const pad = 14;
+        const rect = tip.getBoundingClientRect();
+        let x = clientX + pad;
+        let y = clientY + pad;
+        if (x + rect.width > window.innerWidth - 10) x = clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 10) y = clientY - rect.height - pad;
+        tip.style.left = `${Math.max(8, x)}px`;
+        tip.style.top = `${Math.max(8, y)}px`;
+      }
+      document.addEventListener('mouseover', (e) => {
+        const target = e.target.closest('[data-tip]');
+        if (!target) return;
+        activeTipEl = target;
+        els.cyberTooltipText.textContent = target.dataset.tip;
+        if (target.dataset.hotkey) {
+          els.cyberTooltipKeyBadge.textContent = target.dataset.hotkey;
+          els.cyberTooltipKey.classList.remove('hidden');
+        } else {
+          els.cyberTooltipKey.classList.add('hidden');
+        }
+        els.cyberTooltip.classList.remove('hidden');
+        positionTooltip(e.clientX, e.clientY);
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (activeTipEl) positionTooltip(e.clientX, e.clientY);
+      });
+      document.addEventListener('mouseout', (e) => {
+        if (!activeTipEl) return;
+        const related = e.relatedTarget ? e.relatedTarget.closest('[data-tip]') : null;
+        if (related !== activeTipEl) {
+          activeTipEl = null;
+          els.cyberTooltip.classList.add('hidden');
+        }
+      });
+
+      // Keyboard Map for Live Finger-Drumming + Global Controls (NOTE: Intentionally NO Ctrl+O)
+      const KEY_TO_PAD = {};
+      PAD_SPECS.forEach((p) => { KEY_TO_PAD[p.key.toLowerCase()] = p.id; });
+
+      window.addEventListener('keydown', (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        const key = e.key.toLowerCase();
+
+        // Ctrl+Shift+S / Cmd+Shift+S -> Save Pattern JSON Dialog
+        if (mod && e.shiftKey && key === 's') {
+          e.preventDefault();
+          openSavePatternModal();
+          return;
+        }
+
+        // Ctrl+S / Cmd+S -> Export WAV Dialog
+        if (mod && key === 's') {
+          e.preventDefault();
+          openSaveModal();
+          return;
+        }
+
+        if (key === 'escape') {
+          if (!els.saveModal.classList.contains('hidden')) { e.preventDefault(); closeSaveModal(); return; }
+          if (!els.savePatternModal.classList.contains('hidden')) { e.preventDefault(); closeSavePatternModal(); return; }
+          if (!els.shortcutsModal.classList.contains('hidden')) {
+            e.preventDefault();
+            els.shortcutsModal.classList.add('hidden');
+            els.shortcutsModal.classList.remove('flex');
+            return;
+          }
+        }
+
+        // Ignore single-key bindings while typing or modal is open
+        const tag = document.activeElement?.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          !els.saveModal.classList.contains('hidden') ||
+          !els.savePatternModal.classList.contains('hidden')
+        ) {
+          return;
+        }
+
+        if (e.key === '?') {
+          e.preventDefault();
+          els.shortcutsModal.classList.toggle('hidden');
+          els.shortcutsModal.classList.toggle('flex');
+          return;
+        }
+        if (!els.shortcutsModal.classList.contains('hidden')) return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleLoop();
+          return;
+        }
+
+        if (!mod && !e.repeat && key === 'p') {
+          e.preventDefault();
+          toggleAudition();
+          return;
+        }
+
+        if (!mod && (e.key === '+' || e.key === '=')) {
+          e.preventDefault();
+          zoomInToSlice();
+          return;
+        }
+
+        if (!mod && (e.key === '-' || e.key === '_')) {
+          e.preventDefault();
+          zoomOutFull();
+          return;
+        }
+
+        // Live Pad Triggering (ignore key repeat so held keys don't machine-gun)
+        if (!mod && !e.repeat && Object.prototype.hasOwnProperty.call(KEY_TO_PAD, key)) {
+          // Shift+R toggles Live Overdub REC; plain R triggers Pad 12 (Tambourine)
+          if (key === 'r' && e.shiftKey) {
+            e.preventDefault();
+            els.btnRec.click();
+            return;
+          }
+          e.preventDefault();
+          const padIdx = KEY_TO_PAD[key];
+          selectPad(padIdx);
+          triggerPadLive(padIdx, 1.0, true);
+        }
+      });
+
+      /* =========================================================================
+         15. INITIALIZATION
+      ========================================================================= */
+      window.addEventListener('resize', resizeSliceCanvas);
+      initPresetSelector();
+      renderMpcGrid();
+      applyBeatPreset('hiphop-90s');
+      selectPad(0);
+      resizeSliceCanvas();
+      requestAnimationFrame(vuLoop);
+    })();
+  </script>
+</body>
+</html>
