@@ -73,6 +73,11 @@
       "dir": "odd/"
     },
     {
+      "name": "Pitch Warp",
+      "path": "pitch/index.html",
+      "dir": "pitch/"
+    },
+    {
       "name": "Shuffler",
       "path": "rando/index.html",
       "dir": "rando/"
