@@ -2448,4 +2448,310 @@
         const rawName = (els.saveFilenameInput.value || `${state.fileName}-${Math.round(state.targetBpm)}bpm`).trim().replace(/\.wav$/i, '');
         const safeName = rawName.replace(/[<>:"/\\|?*]+/g, '_') || 'tempo-warp-2999';
         const bitDepth = Number(els.saveBitDepth.value) || 16;
-// ... existing code ... -->
+        const forceMono = els.saveChannels.value === 'mono';
+        closeSaveModal();
+
+        let exportBuf = state.warpedBuffer;
+        const needsAutoWarp = !exportBuf || Math.abs(state.warpedBpm - state.targetBpm) > 0.05;
+        if (needsAutoWarp) {
+          exportBuf = await runWarpEngine();
+          if (!exportBuf) return;
+        }
+
+        const blob = encodeWAV(exportBuf, bitDepth, forceMono);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setLog(`Saved "${safeName}.wav" (${state.warpedBpm.toFixed(1)} BPM, ${bitDepth}-bit PCM, ${forceMono ? 'Mono' : exportBuf.numberOfChannels + 'ch'}).`);
+      });
+
+      // Transport & A/B Controls
+      els.btnPlay.addEventListener('click', togglePlay);
+      els.btnRewind.addEventListener('click', () => {
+        const wasPlaying = state.isPlaying;
+        if (wasPlaying) stopPlayback(true);
+        state.playOffset = state.selStart !== null ? state.selStart : 0;
+        els.timeCurrent.textContent = formatTime(state.playOffset);
+        drawWaveform();
+        if (wasPlaying) startPlayback();
+      });
+
+      const syncLoopBtnUI = () => {
+        els.btnLoop.classList.toggle('border-cyanNeon', state.loop);
+        els.btnLoop.classList.toggle('text-cyanNeon', state.loop);
+      };
+      syncLoopBtnUI();
+
+      els.btnLoop.addEventListener('click', () => {
+        state.loop = !state.loop;
+        syncLoopBtnUI();
+        if (state.isPlaying) {
+          const t = getCurrentPlayTime();
+          stopPlayback(true);
+          state.playOffset = t;
+          startPlayback();
+        }
+      });
+
+      els.btnModeOrig.addEventListener('click', () => switchABMode('orig'));
+      els.btnModeWarp.addEventListener('click', () => switchABMode('warped'));
+
+      els.chkBeatGrid.addEventListener('change', drawWaveform);
+
+      els.btnMetronome.addEventListener('click', () => {
+        state.metronome = !state.metronome;
+        els.btnMetronome.classList.toggle('border-cyanNeon', state.metronome);
+        els.btnMetronome.classList.toggle('text-cyanNeon', state.metronome);
+        els.metroDot.className = state.metronome
+          ? 'h-2 w-2 rounded-full bg-cyanNeon shadow-[0_0_8px_#00f0ff]'
+          : 'h-2 w-2 rounded-full bg-slate-500';
+        setLog(state.metronome ? 'Synced Metronome Click Track ENABLED.' : 'Metronome Click Track muted.');
+      });
+
+      els.btnClearSel.addEventListener('click', () => {
+        state.selStart = null;
+        state.selEnd = null;
+        els.selReadout.classList.add('hidden');
+        els.btnTrimToLoop.disabled = true;
+        drawWaveform();
+      });
+
+      els.btnTrimToLoop.addEventListener('click', () => {
+        const buf = getActiveBuffer();
+        if (!buf || state.selStart === null || state.selEnd === null) return;
+        const sr = buf.sampleRate;
+        const sIdx = Math.max(0, Math.floor(state.selStart * sr));
+        const eIdx = Math.min(buf.length, Math.floor(state.selEnd * sr));
+        if (eIdx - sIdx < Math.floor(sr * 0.1)) return;
+
+        stopPlayback();
+        const ctx = getAudioCtx();
+        const trimmed = ctx.createBuffer(buf.numberOfChannels, eIdx - sIdx, sr);
+        for (let c = 0; c < buf.numberOfChannels; c++) {
+          trimmed.copyToChannel(buf.getChannelData(c).slice(sIdx, eIdx), c);
+        }
+        loadAudioBuffer(trimmed, `${state.fileName}_trim`);
+        setLog(`Cropped audio to highlighted selection (${trimmed.duration.toFixed(2)}s).`);
+      });
+
+      // Source BPM Controls
+      els.btnReanalyze.addEventListener('click', runBpmAnalysis);
+      els.sourceBpmInput.addEventListener('change', (e) => setSourceBpm(e.target.value));
+      els.btnSrcHalf.addEventListener('click', () => setSourceBpm(state.sourceBpm / 2));
+      els.btnSrcDouble.addEventListener('click', () => setSourceBpm(state.sourceBpm * 2));
+
+      const tapSourceBpm = () => {
+        const now = performance.now();
+        if (state.tapTimes.length && now - state.tapTimes[state.tapTimes.length - 1] > 2000) {
+          state.tapTimes = [];
+        }
+        state.tapTimes.push(now);
+        if (state.tapTimes.length > 6) state.tapTimes.shift();
+        if (state.tapTimes.length >= 2) {
+          let sum = 0;
+          for (let i = 1; i < state.tapTimes.length; i++) sum += state.tapTimes[i] - state.tapTimes[i - 1];
+          const bpm = 60000 / (sum / (state.tapTimes.length - 1));
+          setSourceBpm(bpm);
+          setLog(`Tapped Source BPM: ${state.sourceBpm.toFixed(1)} BPM.`);
+        }
+      };
+      els.btnTapSource.addEventListener('click', tapSourceBpm);
+
+      els.rngDownbeat.addEventListener('input', (e) => {
+        state.downbeatMs = Number(e.target.value);
+        els.valDownbeat.textContent = `${state.downbeatMs} ms`;
+        drawWaveform();
+      });
+
+      els.btnDownbeatFromPlayhead.addEventListener('click', () => {
+        const beatMs = (60 / state.sourceBpm) * 1000;
+        const posMs = Math.round((getCurrentPlayTime() * 1000) % beatMs);
+        state.downbeatMs = clamp(posMs, 0, Math.round(beatMs));
+        els.rngDownbeat.max = Math.round(beatMs);
+        els.rngDownbeat.value = state.downbeatMs;
+        els.valDownbeat.textContent = `${state.downbeatMs} ms`;
+        drawWaveform();
+        setLog(`Beat 1 downbeat phase aligned to playhead (${state.downbeatMs} ms).`);
+      });
+
+      // Target BPM & Pitch Controls
+      els.btnMatchSource.addEventListener('click', () => setTargetBpm(state.sourceBpm));
+      els.targetBpmInput.addEventListener('change', (e) => setTargetBpm(e.target.value));
+      els.targetBpmSlider.addEventListener('input', (e) => setTargetBpm(e.target.value));
+
+      document.querySelectorAll('.tgt-nudge').forEach((btn) => {
+        btn.addEventListener('click', () => setTargetBpm(state.targetBpm + Number(btn.dataset.delta)));
+      });
+      document.querySelectorAll('.bpm-snap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setTargetBpm(Number(btn.dataset.bpm));
+          setLog(`Target BPM snapped to ${btn.dataset.bpm} BPM.`);
+        });
+      });
+
+      els.rngPitchShift.addEventListener('input', (e) => {
+        state.pitchShiftSt = parseFloat(e.target.value);
+        els.valPitchShift.textContent = `${state.pitchShiftSt > 0 ? '+' : ''}${state.pitchShiftSt.toFixed(1)} st`;
+        updateTelemetry();
+      });
+      els.rngPitchShift.addEventListener('dblclick', () => {
+        state.pitchShiftSt = 0;
+        els.rngPitchShift.value = 0;
+        els.valPitchShift.textContent = '0 st';
+        updateTelemetry();
+      });
+
+      // Processing Method Selector Cards
+      function selectMethod(methodKey) {
+        state.method = methodKey;
+        els.methodCards.querySelectorAll('.method-card').forEach((card) => {
+          card.classList.toggle('active', card.dataset.method === methodKey);
+        });
+        updateTelemetry();
+        setLog(`Selected warp algorithm: ${methodKey.toUpperCase()}.`);
+      }
+      els.methodCards.querySelectorAll('.method-card').forEach((card) => {
+        card.addEventListener('click', () => selectMethod(card.dataset.method));
+      });
+
+      // Shortcuts Modal
+      els.btnShortcuts.addEventListener('click', () => {
+        els.shortcutsModal.classList.toggle('hidden');
+        els.shortcutsModal.classList.toggle('flex');
+      });
+      els.btnCloseShortcuts.addEventListener('click', () => {
+        els.shortcutsModal.classList.add('hidden');
+        els.shortcutsModal.classList.remove('flex');
+      });
+
+      // Floating Hover-Tip Engine
+      let activeTipEl = null;
+      function positionTooltip(clientX, clientY) {
+        const tip = els.cyberTooltip;
+        const pad = 14;
+        const rect = tip.getBoundingClientRect();
+        let x = clientX + pad;
+        let y = clientY + pad;
+        if (x + rect.width > window.innerWidth - 10) x = clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 10) y = clientY - rect.height - pad;
+        tip.style.left = `${Math.max(8, x)}px`;
+        tip.style.top = `${Math.max(8, y)}px`;
+      }
+      document.addEventListener('mouseover', (e) => {
+        const target = e.target.closest('[data-tip]');
+        if (!target) return;
+        activeTipEl = target;
+        els.cyberTooltipText.textContent = target.dataset.tip;
+        if (target.dataset.hotkey) {
+          els.cyberTooltipKeyBadge.textContent = target.dataset.hotkey;
+          els.cyberTooltipKey.classList.remove('hidden');
+        } else {
+          els.cyberTooltipKey.classList.add('hidden');
+        }
+        els.cyberTooltip.classList.remove('hidden');
+        positionTooltip(e.clientX, e.clientY);
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (activeTipEl) positionTooltip(e.clientX, e.clientY);
+      });
+      document.addEventListener('mouseout', (e) => {
+        if (!activeTipEl) return;
+        const related = e.relatedTarget ? e.relatedTarget.closest('[data-tip]') : null;
+        if (related !== activeTipEl) {
+          activeTipEl = null;
+          els.cyberTooltip.classList.add('hidden');
+        }
+      });
+
+      // Global Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        const key = e.key.toLowerCase();
+
+        if (mod && key === 'o') {
+          e.preventDefault();
+          openFileDialog();
+          return;
+        }
+        if (mod && key === 's') {
+          e.preventDefault();
+          openSaveModal();
+          return;
+        }
+        if (key === 'escape') {
+          if (!els.saveModal.classList.contains('hidden')) { e.preventDefault(); closeSaveModal(); return; }
+          if (!els.shortcutsModal.classList.contains('hidden')) {
+            e.preventDefault();
+            els.shortcutsModal.classList.add('hidden');
+            els.shortcutsModal.classList.remove('flex');
+            return;
+          }
+        }
+
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !els.saveModal.classList.contains('hidden')) {
+          return;
+        }
+
+        if (e.key === '?') {
+          e.preventDefault();
+          els.shortcutsModal.classList.toggle('hidden');
+          els.shortcutsModal.classList.toggle('flex');
+          return;
+        }
+        if (!els.shortcutsModal.classList.contains('hidden')) return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        } else if (e.code === 'ArrowLeft' || e.code === 'Home') {
+          e.preventDefault();
+          if (!els.btnRewind.disabled) els.btnRewind.click();
+        } else if (key === 'w') {
+          e.preventDefault();
+          if (!els.btnWarp.disabled) runWarpEngine();
+        } else if (key === 'r') {
+          e.preventDefault();
+          if (!els.btnRevert.disabled) revertToOriginal();
+        } else if (key === 'b') {
+          e.preventDefault();
+          if (state.warpedBuffer) switchABMode(state.activeMode === 'warped' ? 'orig' : 'warped');
+        } else if (key === 'l') {
+          e.preventDefault();
+          if (!els.btnLoop.disabled) els.btnLoop.click();
+        } else if (key === 'k') {
+          e.preventDefault();
+          if (!els.btnMetronome.disabled) els.btnMetronome.click();
+        } else if (key === 't') {
+          e.preventDefault();
+          tapSourceBpm();
+        } else if (key === 'd') {
+          e.preventDefault();
+          generateDemoGroove();
+        } else if (key === '1') {
+          selectMethod('varispeed');
+        } else if (key === '2') {
+          selectMethod('wsola');
+        } else if (key === '3') {
+          selectMethod('vocoder');
+        } else if (key === '4') {
+          selectMethod('slice');
+        }
+      });
+
+      /* =========================================================================
+         13. INITIALIZATION
+      ========================================================================= */
+      window.addEventListener('resize', resizeCanvas);
+      updateTelemetry();
+      resizeCanvas();
+      requestAnimationFrame(animLoop);
+    })();
+  </script>
+</body>
+</html>
