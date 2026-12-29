@@ -63,6 +63,11 @@
       "dir": "pac/"
     },
     {
+      "name": "Oddio City 2999",
+      "path": "odd/index.html",
+      "dir": "odd/"
+    },
+    {
       "name": "Shuffler",
       "path": "rando/index.html",
       "dir": "rando/"
